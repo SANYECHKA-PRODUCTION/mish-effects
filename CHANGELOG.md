@@ -2,6 +2,9 @@
 
 ## Next
 
+- Windows that open over the program, from the settings to the questions before something is lost, are moved aside by their title, to see what is behind them. One stays where it was put, also when it is opened again, and never leaves the screen for good; a double click on its title brings it back.
+- What is not wanted any more is deleted where it lies: a bin at the end of its row takes a layer, a mask, a shape, an animator or an effect in the timeline, an effect in its panel and an item of the project. On one of several that are selected it takes all of them, a locked one stays, and the bin in the bar of the timeline does what the Delete key does. The status bar says what went, and one Undo brings it back.
+- Undo and Redo leave nothing selected that is gone, which kept Delete, Cut and Split from doing anything, and keyframes that they move stay selected. While a text is typed, such as the name of a layer, the keys that act on the selection do nothing to it: ⌘D or Ctrl+D duplicated the layer.
 - PDF files and Illustrator files with a PDF in them come in as shapes that can be changed: the first page becomes a composition with its paths, fills, strokes, gradients, patterns, clips, masks, blending and pictures, and its layers keep their names. Text comes as outlines. What did not come over is in the list, and a damaged file or one behind a password is refused with the reason (ADR 063).
 - Footage needs less setting by hand. Colours that are premultiplied are recognised from the picture at import. Film in interlaced video of 29.97 frames is found and comes back as whole pictures at 23.976, from tapes of 24 frames too. What was found is said after the import and changed in Footage Settings (ADR 061).
 - Any layer of an OpenEXR file can be its picture, in every part of the file, depth, normals and other channels included: "Layer of the file" in Footage Settings. Files with their picture in a later part open.

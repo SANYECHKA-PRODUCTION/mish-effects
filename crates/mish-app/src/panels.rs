@@ -159,6 +159,10 @@ pub enum Request {
     CompSettings(Id),
     /// Delete what is selected in the Project panel.
     DeleteItems,
+    /// This item of the project, or all the selected ones if it is one of them.
+    DeleteItem(Id),
+    /// Something of the open composition.
+    Delete(timeline::Delete),
     HidePanel(Panel),
     /// Go to the texts whose fonts are not on this computer.
     ShowMissingFonts,
@@ -365,6 +369,7 @@ impl TabViewer for Panels<'_> {
                         let st = self.timelines.entry(id).or_default();
                         let frame = self.times.entry(id).or_insert(0);
                         let mut run = None;
+                        let mut delete = None;
                         let mut apply = None;
                         timeline::show(
                             ui,
@@ -381,6 +386,7 @@ impl TabViewer for Panels<'_> {
                                 waves: self.waves,
                                 style: self.drawing.style,
                                 run: &mut run,
+                                delete: &mut delete,
                                 apply: &mut apply,
                                 cached: self.viewer.as_deref().map_or(&[], |v| v.marks(id)),
                                 times: self
@@ -390,6 +396,7 @@ impl TabViewer for Panels<'_> {
                             },
                         );
                         self.requests.extend(run.map(Request::Run));
+                        self.requests.extend(delete.map(Request::Delete));
                         let apply = apply.map(|(what, to)| Request::Effect(what, Some(to)));
                         self.requests.extend(apply);
                     }

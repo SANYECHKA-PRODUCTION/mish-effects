@@ -9,6 +9,7 @@
 //! single undo step.
 
 use crate::actions::{Action, Keymap};
+use crate::bin::{self, Heirs};
 use crate::effects;
 use crate::i18n::tr;
 use crate::icons::{self, Icon};
@@ -80,7 +81,7 @@ const RULER: f32 = 36.0;
 /// Height of the navigator under the rows.
 const NAV: f32 = 18.0;
 /// Least width of the layer list left of the time area, if there is room.
-const LIST: f32 = 440.0;
+const LIST: f32 = 468.0;
 /// Room before the first frame and after the last one, in points.
 const MARGIN: f32 = 12.0;
 /// Pointer distance, in points, within which a drag snaps, and the same with Shift, which asks
@@ -89,6 +90,17 @@ const SNAP: f32 = 8.0;
 const SNAP_ASKED: f32 = 12.0;
 /// Grab width of a bar's ends for trimming.
 const EDGE: f32 = 6.0;
+
+/// What a button to delete was pressed for. On one of several that are selected it is about all
+/// of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Delete {
+    /// What is selected, as with the key.
+    Selection,
+    Layer(Id),
+    /// A mask, a shape, an animator or an effect of a layer.
+    Item(Id, Item),
+}
 
 /// A change to the project, possibly part of a drag.
 pub type Edit = (Command, Option<Gesture>);
@@ -161,6 +173,9 @@ pub struct TimelineState {
     renaming: Option<Rename>,
     /// A marker whose window opens on the next draw.
     open_marker: Option<MarkerRef>,
+    /// Who gets the focus from a row that is deleted, here and among the effects in their panel.
+    heirs: Heirs<(Id, RowKind)>,
+    pub effect_heirs: Heirs<Id>,
 }
 
 impl Default for TimelineState {
@@ -189,6 +204,8 @@ impl Default for TimelineState {
             drag: None,
             renaming: None,
             open_marker: None,
+            heirs: Heirs::default(),
+            effect_heirs: Heirs::default(),
         }
     }
 }
@@ -263,6 +280,8 @@ pub struct Ctx<'a> {
     pub style: crate::items::Style,
     /// An action asked for with a button.
     pub run: &'a mut Option<Action>,
+    /// What is to be deleted with a button.
+    pub delete: &'a mut Option<Delete>,
     /// An effect chosen for a layer or dropped on it.
     pub apply: &'a mut Option<(effects::What, effects::Target)>,
     /// The frames that need not be drawn again.
@@ -450,6 +469,9 @@ pub fn show(ui: &mut Ui, st: &mut TimelineState, mut cx: Ctx<'_>) {
     let (first, count) = visible_range(rows.len(), st.scroll, body.height());
     let mut body_ui = ui.new_child(egui::UiBuilder::new().max_rect(body));
     body_ui.set_clip_rect(body);
+    let heir = st.heirs.take(ui, |(layer, kind)| {
+        rows.iter().any(|r| r.layer == *layer && r.kind == *kind)
+    });
     // The properties of the layer whose rows are being drawn.
     let mut own: Option<(Id, Vec<groups::Named>)> = None;
     for (i, row) in rows.iter().enumerate().skip(first).take(count) {
@@ -472,6 +494,20 @@ pub fn show(ui: &mut Ui, st: &mut TimelineState, mut cx: Ctx<'_>) {
             );
         }
     }
+    if let Some((layer, kind)) = heir
+        && let Some(l) = comp.layers.get(&layer)
+    {
+        let id = match kind {
+            RowKind::Item(item) => items::heir(&cx, layer, l, item),
+            RowKind::Group(name) => rows::group_id(&cx, layer, name),
+            _ => columns::heir(&cx, &lay, layer, l),
+        };
+        bin::focus(ui, id);
+    }
+    // Properties are not among them: they go by their number, and that changes.
+    let whole = |r: &&RowItem| !matches!(r.kind, RowKind::Prop(_) | RowKind::Wave(_));
+    let whole = rows.iter().filter(whole);
+    st.heirs.among(whole.map(|r| (r.layer, r.kind.clone())));
     check_rename(st, &mut cx);
     drags(ui, st, &geo, &mut cx, len, &rows);
     items::effect_drop(ui, st, &geo, &mut cx, &rows);

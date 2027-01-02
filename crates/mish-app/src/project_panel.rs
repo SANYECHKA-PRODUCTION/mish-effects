@@ -3,13 +3,14 @@
 //! dragged into folders, renamed in place and deleted.
 
 use crate::actions::{Action, Keymap};
+use crate::bin::{self, Bin, Heirs, Press};
 use crate::gone::Gone;
 use crate::i18n::{tr, trf};
 use crate::icons::{self, Icon};
 use crate::panels::{Request, fps, timecode};
 use crate::timeline::Edit;
 use crate::widgets::{self, Lead, ROW, Row};
-use egui::{CornerRadius, FontId, Rect, Sense, Stroke, Ui, Vec2};
+use egui::{CornerRadius, FontId, Rect, Sense, Stroke, Ui, Vec2, pos2};
 use mish_core::project::{Item, ItemKind};
 use mish_core::{Command, Id, LayerRef, Project};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -28,6 +29,8 @@ pub struct ProjectState {
     dragging: bool,
     /// Bring this item into view.
     reveal: Option<Id>,
+    /// Who gets the focus from a row that is deleted.
+    heirs: Heirs<Id>,
 }
 
 /// An item's name while it is edited in its row.
@@ -372,9 +375,14 @@ fn list(ui: &mut Ui, st: &mut ProjectState, cx: &mut Ctx<'_>, taken: f32) {
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             let mut places = Vec::with_capacity(rows.len());
+            let heir = st.heirs.take(ui, |id| rows.iter().any(|r| r.item == *id));
             for (n, r) in rows.iter().enumerate() {
                 places.push(row(ui, st, cx, r, n, &rows));
             }
+            if let Some(item) = heir {
+                bin::focus(ui, bin_id(item));
+            }
+            st.heirs.among(rows.iter().map(|r| r.item));
             // Below the rows: a click selects nothing, and the menu makes a folder.
             let rest = ui.available_size().max(Vec2::new(0.0, ROW));
             let (free, r) = ui.allocate_exact_size(rest, Sense::CLICK);
@@ -456,6 +464,9 @@ fn toolbar(ui: &mut Ui, st: &mut ProjectState, cx: &mut Ctx<'_>) {
     });
 }
 
+/// Room for the button that deletes, at the end of a row.
+const BIN: f32 = 24.0;
+
 /// Height of the line about missing files.
 const MISSING: f32 = 34.0;
 
@@ -513,6 +524,11 @@ fn facts(it: &Item) -> String {
     }
 }
 
+/// The button that deletes an item.
+fn bin_id(item: Id) -> egui::Id {
+    egui::Id::unique(("item-bin", item))
+}
+
 /// One item; returns where its row is.
 fn row(
     ui: &mut Ui,
@@ -542,10 +558,36 @@ fn row(
         selected: st.selected.contains(&id),
         open: *cx.active == Some(id),
         alternate: n % 2 == 1,
+        kept: BIN,
     }
     .show(ui);
     let rect = resp.rect;
     let mut resp = resp.interact(Sense::DRAG);
+    // There may be thousands of items: those that are scrolled away have none.
+    if ui.is_rect_visible(rect) {
+        let label = || {
+            let what = ("what", tr("action-delete").to_owned().into());
+            trf(
+                "a11y-layer-control",
+                &[what, ("name", it.name.clone().into())],
+            )
+        };
+        let bin = Bin {
+            id: bin_id(id),
+            label: &label,
+            keys: cx.keymap.first(Action::Delete),
+            kept: None,
+            seen: st.selected.contains(&id) || !st.dragging && ui.rect_contains_pointer(rect),
+        };
+        let place = pos2(rect.right() - 18.0, rect.center().y);
+        let place = Rect::from_center_size(place, Vec2::splat(20.0));
+        if let Some(by) = bin.show(ui, place) {
+            cx.requests.push(Request::DeleteItem(id));
+            if by == Press::Keys {
+                st.heirs.press(id);
+            }
+        }
+    }
     if let ItemKind::Footage(f) = &it.kind {
         let sounds = crate::footage::heard(f).map(|s| format!("\n{s}"));
         resp = resp.on_hover_text(format!("{}{}", f.path, sounds.unwrap_or_default()));

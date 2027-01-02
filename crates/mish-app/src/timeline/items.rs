@@ -4,6 +4,7 @@
 
 use super::groups::Named;
 use super::*;
+use crate::bin::{Bin, Press};
 use crate::effects::Target;
 use crate::items::{self, Choice, Set};
 use crate::widgets::Marks as _;
@@ -48,6 +49,56 @@ impl TimelineState {
             .map(|(id, l)| (id, l, self.items_of(id, l)))
             .filter(|(_, _, items)| !items.is_empty())
             .collect()
+    }
+
+    /// The same before something is done with the selection. False if that was about keyframes and
+    /// none of them is left: the layer they were on is not meant.
+    pub fn still_there(&mut self, comp: &Comp) -> bool {
+        let keys = !self.keys.is_empty();
+        self.forget_gone(comp);
+        !keys || !self.keys.is_empty()
+    }
+
+    /// After Undo or Redo: keyframes that it moved stay selected where they are now, and what is
+    /// gone is not selected any more.
+    pub fn catch_up(&mut self, before: &Comp, now: &Comp) {
+        let times = |c: &Comp, k: &KeyRef| -> BTreeSet<Time> {
+            let p = c.layers.get(&k.layer).and_then(|l| l.props.get(&k.path));
+            let keys = p.into_iter().flat_map(|p| p.keys.iter());
+            keys.map(|k| k.time).collect()
+        };
+        let chosen: Vec<KeyRef> = self.keys.iter().cloned().collect();
+        for row in chosen.chunk_by(|a, b| (a.layer, &a.path) == (b.layer, &b.path)) {
+            let here = times(now, &row[0]);
+            let lost = row.iter().filter(|k| !here.contains(&k.time)).count();
+            if lost == 0 {
+                continue;
+            }
+            let moved = &here - &times(before, &row[0]);
+            if moved.len() == lost {
+                let one = |time| KeyRef {
+                    time,
+                    ..row[0].clone()
+                };
+                self.keys.extend(moved.into_iter().map(one));
+            }
+        }
+        self.forget_gone(now);
+    }
+
+    /// What is not there any more is not selected either.
+    pub fn forget_gone(&mut self, comp: &Comp) {
+        let layer = |id: &Id| comp.layers.get(id);
+        let prop = |id: &Id, path: &[String]| layer(id).and_then(|l| l.props.get(path));
+        let has = |id: &Id, i: Item| layer(id).is_some_and(|l| drawing::name(l, i).is_some());
+        self.selected.retain(|id| layer(id).is_some());
+        self.keys.retain(|k| {
+            let own = prop(&k.layer, &k.path).map(|p| &p.keys);
+            own.is_some_and(|keys| keys.iter().any(|own| own.time == k.time))
+        });
+        self.props.retain(|(id, path)| prop(id, path).is_some());
+        self.items.retain(|(id, item)| has(id, *item));
+        self.vertices.retain(|(id, item, _)| has(id, *item));
     }
 
     /// Select these masks and shapes of a layer and nothing else. They may be about to be
@@ -146,10 +197,16 @@ impl Row<'_> {
         self.list.right().min(self.list.left() + LIST)
     }
 
-    /// The place of the stopwatch in the row of a property.
+    /// The place of the stopwatch in the row of a property, and of the button that deletes in
+    /// the others.
     pub fn last(&self) -> Rect {
         let at = pos2(self.end() - 18.0, self.r.center().y);
         Rect::from_center_size(at, Vec2::splat(20.0))
+    }
+
+    /// The place before that.
+    fn before_last(&self) -> Rect {
+        self.last().translate(Vec2::new(-22.0, 0.0))
     }
 
     /// A column of the switches of layers.
@@ -201,6 +258,16 @@ fn icon_ui(
 fn named(what: &str, name: &str) -> String {
     let args = [("what", what.to_owned().into()), ("name", name.into())];
     crate::i18n::trf("a11y-layer-control", &args)
+}
+
+/// What has the focus in the row of a mask or a shape after the row that had it: the button that
+/// deletes, or the name if that cannot be used.
+pub(super) fn heir(cx: &Ctx<'_>, id: Id, l: &Layer, item: Item) -> egui::Id {
+    if !l.switches.lock && drawing::is_free(l, item) {
+        egui::Id::unique(("tl_item", "bin", cx.comp_id, id, item))
+    } else {
+        egui::Id::unique(("tl_item_name", cx.comp_id, id, item))
+    }
 }
 
 /// The row of a mask or a shape.
@@ -259,7 +326,7 @@ pub(super) fn item_ui(
         }
         let label = named(tr("mask-inverted"), name);
         let changes = free && !m.locked;
-        let r = row.last();
+        let r = row.before_last();
         let on = Some(m.inverted);
         let resp = icon_ui(ui, r, uid("invert"), Icon::Invert, on, changes, &label);
         if resp.on_hover_text(tr("mask-inverted")).clicked() {
@@ -281,14 +348,33 @@ pub(super) fn item_ui(
         && drawing::animator(l, a).is_some()
     {
         let label = named(tr("part-add"), name);
-        let r = row.last();
+        let r = row.before_last();
         let resp = icon_ui(ui, r, uid("add"), Icon::Plus, None, free, &label);
         let resp = resp.on_hover_text(tr("part-add"));
         egui::Popup::menu(&resp).show(|ui| animator_menu(ui, st, cx, id, l, Some(a)));
     }
 
-    // The first choice is in the row, the others are in the menu.
-    let mut end = row.end() - 36.0;
+    let kept = match mask {
+        _ if !free => Some(tr("effects-locked")),
+        Some(m) if m.locked => Some(tr("tracker-mask-locked")),
+        _ => None,
+    };
+    let bin = Bin {
+        id: uid("bin"),
+        label: &|| named(tr("action-delete"), name),
+        keys: cx.keymap.first(Action::Delete),
+        kept,
+        seen: st.items.contains(&(id, item)) || columns::at_row(ui, st, row.list),
+    };
+    if let Some(by) = bin.show(ui, row.last()) {
+        *cx.delete = Some(Delete::Item(id, item));
+        if by == Press::Keys {
+            st.heirs.press((id, RowKind::Item(item)));
+        }
+    }
+
+    // The first choice is in the row, under the values of properties; the others are in the menu.
+    let mut end = row.end() - 56.0;
     if let Some(c) = items::choices(l, item).first() {
         let r = Rect::from_min_max(
             pos2(end - CHOICE, row.r.top() + 2.0),

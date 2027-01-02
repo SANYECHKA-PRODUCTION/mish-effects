@@ -189,6 +189,8 @@ mod bake;
 #[cfg(test)]
 mod bake_tests;
 #[cfg(test)]
+mod bin_tests;
+#[cfg(test)]
 mod cache_tests;
 mod commands;
 mod drawing;
@@ -229,6 +231,8 @@ mod layout_tests;
 mod menus;
 #[cfg(test)]
 mod mouse_tests;
+#[cfg(test)]
+mod movable_tests;
 mod navigate;
 mod nesting;
 #[cfg(test)]

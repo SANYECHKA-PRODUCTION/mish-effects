@@ -135,16 +135,7 @@ impl MishApp {
                     self.notice = Some(tr("viewer-no-frame").to_owned());
                 }
             }
-            Action::Undo => {
-                if let Some(s) = &mut self.session {
-                    s.undo();
-                }
-            }
-            Action::Redo => {
-                if let Some(s) = &mut self.session {
-                    s.redo();
-                }
-            }
+            Action::Undo | Action::Redo => self.go_through_history(a == Action::Redo),
             Action::WorkspaceStandard
             | Action::WorkspaceAnimation
             | Action::WorkspaceText
@@ -241,6 +232,29 @@ impl MishApp {
             | Action::LastFrame => {
                 self.playback = None;
                 self.step_time(a);
+            }
+        }
+    }
+
+    fn go_through_history(&mut self, forward: bool) {
+        let Some(s) = &mut self.session else {
+            return;
+        };
+        let before = s.doc.project().clone();
+        if forward {
+            s.redo();
+        } else {
+            s.undo();
+        }
+        // The status says what it was.
+        self.notice = None;
+        let now = s.doc.project();
+        for (id, st) in &mut self.timelines {
+            match (before.comp(*id), now.comp(*id)) {
+                (Some(before), Some(now)) => st.catch_up(before, now),
+                (None, Some(now)) => st.forget_gone(now),
+                // Another one may get its number.
+                (_, None) => st.choose([]),
             }
         }
     }
@@ -464,6 +478,7 @@ impl MishApp {
         // that was gone to with Tab only takes Space.
         let typing =
             ctx.text_edit_focused() || egui::Popup::is_any_open(ctx) || self.dialog.is_open();
+        let writing = ctx.text_edit_focused();
         let pressing = crate::focus::on_control(ctx);
         // What is written in the viewer is part of the project, and undone like all of it.
         let undo: &[Action] = match self.drawing.is_writing(ctx) && self.drawing.keys {
@@ -472,7 +487,7 @@ impl MishApp {
         };
         let fired = ctx.input_mut(|i| {
             let mut fired = self.keymap.take_only(i, undo);
-            fired.extend(self.keymap.take_triggered(i, typing, pressing));
+            fired.extend(self.keymap.take_triggered(i, typing, writing, pressing));
             fired
         });
         for a in fired {

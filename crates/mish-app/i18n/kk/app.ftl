@@ -75,6 +75,7 @@ status-bake-failed = Негізгі кадрлар жасалмады: { $why }
 status-looking = Импорттайтын файлдар ізделуде…
 status-nothing-to-import = Импорттайтын ештеңе жоқ: бейне, сурет немесе дыбыс файлдары табылмады
 status-items-deleted = { $n } элемент жойылды. Болдырмау оларды қайтарады
+status-deleted = Жойылды: { $names }. Болдырмау бәрін қайтарады
 status-importing = { $n } файл оқылуда…
 status-imported = { $n } файл импортталды
 status-imported-sounds = Бірнеше дыбыс жолы бар: қайсысы естілетіні «{ $where }» терезесінде таңдалады

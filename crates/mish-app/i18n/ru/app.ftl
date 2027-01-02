@@ -85,6 +85,7 @@ status-items-deleted = Удалено: { $n ->
         [few] { $n } элемента
        *[many] { $n } элементов
     }. Отмена вернёт всё обратно
+status-deleted = Удалено: { $names }. Отмена вернёт всё обратно
 status-importing = Чтение { $n ->
         [one] { $n } файла
        *[other] { $n } файлов

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Modal windows: the command palette, the shortcut editor and the first-run
-//! questions. One is open at a time; Escape or a click outside closes it.
+//! questions. One is open at a time; Escape or a click outside closes it. All but the
+//! palette, which has no title, are moved by their title; see [`crate::movable`].
 
 use crate::actions::{Action, Chord, Group, Keymap};
 use crate::i18n::{self, Lang, tr, trf};
 use crate::icons::{self, Icon};
+use crate::movable;
 use crate::panels::{parse_timecode, signed_timecode};
 use crate::session::Session;
 use crate::settings::Settings;
@@ -309,12 +311,14 @@ pub(crate) fn frame(ui_ctx: &egui::Context) -> Frame {
         })
 }
 
+/// The title of a window, which it is moved by.
 pub(crate) fn title(ui: &mut Ui, text: &str) {
-    ui.label(
-        egui::RichText::new(text)
-            .font(FontId::new(15.0, FontFamily::Name(SEMIBOLD.into())))
-            .color(widgets::palette(ui).text),
-    );
+    let text = egui::RichText::new(text)
+        .font(FontId::new(15.0, FontFamily::Name(SEMIBOLD.into())))
+        .color(widgets::palette(ui).text);
+    // A drag over its letters is for the window, not for marking them.
+    let shown = ui.add(egui::Label::new(text).selectable(false));
+    movable::title_ends(ui, shown.rect.bottom());
 }
 
 pub(crate) fn section(ui: &mut Ui, text: &str) {
@@ -663,12 +667,12 @@ pub fn shortcuts(ctx: &egui::Context, st: &mut ShortcutsState, keymap: &mut Keym
             .map(|(_, v)| v.iter().copied().filter(|x| *x != a).collect())
             .unwrap_or_default()
     };
-    let resp = egui::Modal::new(egui::Id::unique("shortcuts"))
+    let resp = movable::Window::new(egui::Id::unique("shortcuts"))
         .frame(frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(600.0);
             let p = widgets::palette(ui);
-            ui.horizontal(|ui| {
+            let row = ui.horizontal(|ui| {
                 title(ui, tr("shortcuts-title"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let modified = Action::ALL
@@ -682,6 +686,7 @@ pub fn shortcuts(ctx: &egui::Context, st: &mut ShortcutsState, keymap: &mut Keym
                     }
                 });
             });
+            movable::title_ends(ui, row.response.rect.bottom());
             ui.label(
                 egui::RichText::new(tr("shortcuts-physical-note"))
                     .size(11.0)
@@ -821,18 +826,21 @@ pub fn shortcuts(ctx: &egui::Context, st: &mut ShortcutsState, keymap: &mut Keym
 /// First run: language and theme, before anything else.
 pub fn welcome(ctx: &egui::Context, s: &mut Settings, logo: &egui::TextureHandle) -> Outcome {
     let mut out = Outcome::Stay;
-    egui::Modal::new(egui::Id::unique("welcome"))
+    movable::Window::new(egui::Id::unique("welcome"))
         .frame(frame(ctx).inner_margin(Margin::same(24)))
         .show(ctx, |ui| {
             ui.set_width(440.0);
             let p = widgets::palette(ui);
-            ui.horizontal(|ui| {
+            let row = ui.horizontal(|ui| {
                 ui.add(egui::Image::new(logo).fit_to_exact_size(Vec2::splat(40.0)));
                 ui.vertical(|ui| {
                     title(ui, tr("welcome-title"));
-                    ui.label(egui::RichText::new(tr("welcome-subtitle")).color(p.text_dim));
+                    let more = egui::RichText::new(tr("welcome-subtitle")).color(p.text_dim);
+                    ui.add(egui::Label::new(more).selectable(false));
                 });
             });
+            // With the mark beside it.
+            movable::title_ends(ui, row.response.rect.bottom());
             ui.add_space(8.0);
             section(ui, tr("settings-language"));
             language_choice(ui, s, false, 220.0);
@@ -889,7 +897,7 @@ type Asked = (&'static str, Outcome, UpdateAsk);
 
 pub fn update(ctx: &egui::Context, updates: &Updates) -> (Outcome, UpdateAsk) {
     let (mut out, mut ask) = (Outcome::Stay, UpdateAsk::Nothing);
-    let resp = egui::Modal::new(egui::Id::unique("update"))
+    let resp = movable::Window::new(egui::Id::unique("update"))
         .frame(frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(480.0);
@@ -1105,7 +1113,7 @@ fn release_notes(ui: &mut Ui, r: &Release) {
 /// Unsaved changes: save, discard or stay.
 pub fn unsaved(ctx: &egui::Context, project: &str) -> Outcome {
     let mut out = Outcome::Stay;
-    let resp = egui::Modal::new(egui::Id::unique("unsaved"))
+    let resp = movable::Window::new(egui::Id::unique("unsaved"))
         .frame(frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(400.0);
@@ -1140,7 +1148,7 @@ pub fn unsaved(ctx: &egui::Context, project: &str) -> Outcome {
 pub fn in_use(ctx: &egui::Context, path: &Path) -> Outcome {
     let mut out = Outcome::Stay;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let resp = egui::Modal::new(egui::Id::unique("in-use"))
+    let resp = movable::Window::new(egui::Id::unique("in-use"))
         .frame(frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(440.0);
@@ -1173,7 +1181,7 @@ pub fn in_use(ctx: &egui::Context, path: &Path) -> Outcome {
 pub fn sequences(ctx: &egui::Context, f: &mut SequencesForm) -> Outcome {
     const SHOWN: usize = 6;
     let mut out = Outcome::Stay;
-    let resp = egui::Modal::new(egui::Id::unique("sequences"))
+    let resp = movable::Window::new(egui::Id::unique("sequences"))
         .frame(frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(480.0);
@@ -1241,7 +1249,7 @@ pub fn sequences(ctx: &egui::Context, f: &mut SequencesForm) -> Outcome {
 /// Deleting items that layers show takes the layers along.
 pub fn delete_items(ctx: &egui::Context, d: &crate::project_panel::Deletion) -> Outcome {
     let mut out = Outcome::Stay;
-    let resp = egui::Modal::new(egui::Id::unique("delete-items"))
+    let resp = movable::Window::new(egui::Id::unique("delete-items"))
         .frame(frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(420.0);
@@ -1274,7 +1282,7 @@ pub fn delete_items(ctx: &egui::Context, d: &crate::project_panel::Deletion) -> 
 /// picks goes to `st.choice`.
 pub fn versions(ctx: &egui::Context, st: &mut VersionsState, left: &[Session]) -> Outcome {
     let mut out = Outcome::Stay;
-    let resp = egui::Modal::new(egui::Id::unique("versions"))
+    let resp = movable::Window::new(egui::Id::unique("versions"))
         .frame(frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(520.0);
@@ -1421,7 +1429,7 @@ pub fn naming(
 ) -> Outcome {
     let note = replaces;
     let mut out = Outcome::Stay;
-    let resp = egui::Modal::new(egui::Id::unique("workspace"))
+    let resp = movable::Window::new(egui::Id::unique("workspace"))
         .frame(frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(360.0);
@@ -1643,7 +1651,7 @@ pub fn comp(
 ) -> Outcome {
     use crate::fields::{self, Format};
     let mut out = Outcome::Stay;
-    let resp = egui::Modal::new(egui::Id::unique("comp_settings"))
+    let resp = movable::Window::new(egui::Id::unique("comp_settings"))
         .frame(frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(440.0);

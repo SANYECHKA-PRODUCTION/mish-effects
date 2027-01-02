@@ -82,6 +82,7 @@ status-items-deleted = { $n ->
         [one] { $n } item
        *[other] { $n } items
     } deleted. Undo brings them back
+status-deleted = Deleted: { $names }. Undo brings it all back
 status-importing = Reading { $n ->
         [one] one file
        *[other] { $n } files

@@ -433,6 +433,32 @@ impl Action {
         })
     }
 
+    /// Whether it does something with what is selected, in the timeline or in the project.
+    pub fn on_selection(self) -> bool {
+        match self {
+            Action::FootageSettings
+            | Action::ReplaceFootage
+            | Action::UseProxy
+            | Action::Cut
+            | Action::Copy
+            | Action::Paste
+            | Action::Duplicate
+            | Action::Delete
+            | Action::Mark
+            | Action::WorkAreaLayers => true,
+            // Something new, or another time.
+            Action::NewText
+            | Action::NewSolid
+            | Action::NewAdjustment
+            | Action::NewNull
+            | Action::NewShape
+            | Action::FindEffect
+            | Action::PrevKey
+            | Action::NextKey => false,
+            _ => matches!(self.group(), Group::Layer | Group::Anim),
+        }
+    }
+
     pub fn from_id(id: &str) -> Option<Action> {
         Action::ALL.iter().copied().find(|a| a.id() == id)
     }
@@ -818,13 +844,15 @@ impl Keymap {
         fired
     }
 
-    /// Actions triggered by this frame's key presses, in order. `typing` is true while a
-    /// text field has focus, `pressing` while Space is for the focused control. Matched
-    /// presses are removed so widgets do not see them too.
+    /// Actions triggered by this frame's key presses, in order. `typing` is true while single
+    /// keys are for a text field, a menu or a dialog, `writing` while a text field has the
+    /// focus: then what is selected behind it is not meant. `pressing` is true while Space is
+    /// for the focused control. Matched presses are removed so widgets do not see them too.
     pub fn take_triggered(
         &self,
         input: &mut egui::InputState,
         typing: bool,
+        writing: bool,
         pressing: bool,
     ) -> Vec<Action> {
         let mut fired = Vec::new();
@@ -848,6 +876,7 @@ impl Keymap {
                 return true;
             }
             match self.lookup(chord) {
+                Some(a) if writing && a.on_selection() => true,
                 Some(a) if !*repeat || a.repeats() => {
                     fired.push(a);
                     false
@@ -927,7 +956,7 @@ mod tests {
     fn fire(events: Vec<egui::Event>, typing: bool) -> (Vec<Action>, usize) {
         let mut input = egui::InputState::default();
         input.events = events;
-        let fired = Keymap::default().take_triggered(&mut input, typing, false);
+        let fired = Keymap::default().take_triggered(&mut input, typing, typing, false);
         (fired, input.events.len())
     }
 
@@ -1005,6 +1034,17 @@ mod tests {
         let (fired, left) = fire(vec![press(Key::S, Some(Key::S), Modifiers::NONE)], true);
         assert_eq!(fired, vec![]);
         assert_eq!(left, 1);
+        // What is selected behind the field is not meant.
+        for (k, a) in [
+            (Key::D, Action::Duplicate),
+            (Key::B, Action::SplitLayer),
+            (Key::L, Action::ToggleLock),
+            (Key::G, Action::GroupShapes),
+        ] {
+            let key = || vec![press(k, Some(k), Modifiers::COMMAND)];
+            assert_eq!(fire(key(), true), (vec![], 1), "{a:?}");
+            assert_eq!(fire(key(), false), (vec![a], 0));
+        }
     }
 
     #[test]
@@ -1028,7 +1068,7 @@ mod tests {
             input.modifiers = modifiers;
             input.events = events;
             keys.restore(&mut input);
-            Keymap::default().take_triggered(&mut input, false, false)
+            Keymap::default().take_triggered(&mut input, false, false, false)
         };
         let cmd = Modifiers::COMMAND;
         let paste = || egui::Event::Paste("text".into());

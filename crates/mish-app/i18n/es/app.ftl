@@ -81,6 +81,7 @@ status-items-deleted = { $n ->
         [one] Se eliminó { $n } elemento
        *[other] Se eliminaron { $n } elementos
     }. Deshacer los recupera
+status-deleted = Eliminado: { $names }. Deshacer lo recupera todo
 status-importing = { $n ->
         [one] Leyendo un archivo
        *[other] Leyendo { $n } archivos

@@ -5,6 +5,7 @@
 
 use super::menus::{self, Picker};
 use super::*;
+use crate::bin::{Bin, Press};
 use crate::settings::Columns;
 use mish_core::layer::{BlendMode, MatteMode};
 use mish_core::project::ItemKind;
@@ -65,6 +66,8 @@ const PICK: f32 = 84.0;
 const GAP: f32 = 4.0;
 /// Width of the time a layer takes.
 const TIME: f32 = 52.0;
+/// The button that deletes the layer, at the end, and the room around it.
+const BIN: f32 = CELL + 2.0 * GAP;
 /// The name keeps this much when there is little room; columns give way.
 const NAME_MIN: f32 = 60.0;
 
@@ -76,19 +79,24 @@ pub(super) struct Layout {
     switches: Option<f32>,
     modes: Option<f32>,
     times: Option<f32>,
+    bin: Option<f32>,
 }
 
 pub(super) fn layout(full: f32, c: &Columns) -> Layout {
     let switches = GAP + CELL * SECOND.len() as f32;
     let modes = GAP + PICK * 3.0;
-    let mut wanted = NAME + c.names.max(NAME_MIN) + GAP;
+    let mut wanted = NAME + c.names.max(NAME_MIN) + GAP + BIN;
     for (on, w) in [(c.switches, switches), (c.modes, modes), (c.times, TIME)] {
         wanted += if on { w } else { 0.0 };
     }
     let width = wanted.max(LIST).min(full * 0.6);
-    // The times are last and give way last: they are shown for a while, to look at them.
+    // The times are shown for a while, to look at them: they give way last. Before them the
+    // button that deletes, for which there is a key.
     let timed = c.times && width - GAP - TIME - NAME >= NAME_MIN;
-    let right = if timed { width - TIME } else { width };
+    let taken = if timed { TIME } else { 0.0 };
+    let bin = width - GAP - taken - BIN - NAME >= NAME_MIN;
+    let edge = if bin { width - BIN } else { width };
+    let right = edge - taken;
     let mut end = right - GAP;
     let mut place = |on: bool, w: f32| {
         let fits = on && end - w - NAME >= NAME_MIN;
@@ -109,6 +117,7 @@ pub(super) fn layout(full: f32, c: &Columns) -> Layout {
         switches: switches_at,
         modes: modes_at.map(|_| right - GAP - PICK * 3.0),
         times: timed.then_some(right),
+        bin: bin.then_some(edge),
     }
 }
 
@@ -262,6 +271,41 @@ pub(super) fn cells(
         let part = crate::profiler::Part::Layer(id);
         crate::profiler::cell(ui, key, &l.name, part, &cx.times, cell(x, TIME - GAP));
     }
+    if let Some(x) = lay.bin {
+        let bin = Bin {
+            id: bin_id(cx, id),
+            label: &|| named(tr("action-delete"), l),
+            keys: cx.keymap.first(Action::Delete),
+            kept: l.switches.lock.then(|| tr("effects-locked")),
+            seen: st.selected.contains(&id) || at_row(ui, st, row),
+        };
+        let place = Rect::from_center_size(cell(x, CELL).center(), Vec2::splat(CELL));
+        if let Some(by) = bin.show(ui, place) {
+            *cx.delete = Some(Delete::Layer(id));
+            if by == Press::Keys {
+                st.heirs.press((id, RowKind::Layer));
+            }
+        }
+    }
+}
+
+/// The button that deletes the layer.
+fn bin_id(cx: &Ctx<'_>, layer: Id) -> egui::Id {
+    egui::Id::unique(("tl-bin", cx.comp_id, layer))
+}
+
+/// What has the focus in the row of a layer after the row that had it: the same button, or the
+/// name if that cannot be used.
+pub(super) fn heir(cx: &Ctx<'_>, lay: &Layout, layer: Id, l: &Layer) -> egui::Id {
+    match lay.bin {
+        Some(_) if !l.switches.lock => bin_id(cx, layer),
+        _ => egui::Id::unique(("tl-row", cx.comp_id, layer)),
+    }
+}
+
+/// The pointer is at this row of the list, and not in the middle of something else.
+pub(super) fn at_row(ui: &Ui, st: &TimelineState, row: Rect) -> bool {
+    st.drag.is_none() && ui.rect_contains_pointer(row)
 }
 
 fn switch_ui(
@@ -482,7 +526,8 @@ mod tests {
         assert_eq!(l.name[1] - l.name[0], 134.0);
         let (s, m) = (l.switches.expect("switches"), l.modes.expect("modes"));
         let t = l.times.expect("times");
-        assert!(l.name[1] < s && s < m && m < t && t < l.width);
+        let b = l.bin.expect("the button");
+        assert!(l.name[1] < s && s < m && m < t && t < b && b + CELL < l.width);
         // The usual list has the switches only.
         assert_eq!(layout(1400.0, &Columns::default()).width, LIST);
         // In a narrow panel the modes go first, then the switches.
@@ -490,7 +535,10 @@ mod tests {
         assert!(l.switches.is_some() && l.modes.is_none());
         let l = layout(420.0, &all);
         assert!(l.switches.is_none() && l.modes.is_none());
-        assert!(l.name[1] - l.name[0] >= NAME_MIN);
+        assert!(l.name[1] - l.name[0] >= NAME_MIN && l.bin.is_some());
+        // And at last the button, unless it is the times that there is no room for.
+        let l = layout(390.0, &all);
+        assert!(l.name[1] - l.name[0] >= NAME_MIN && l.bin.is_none());
     }
 
     /// Footage without sound has no sound switch, sound alone has no picture to hide.

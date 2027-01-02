@@ -75,6 +75,7 @@ status-bake-failed = कीफ़्रेम नहीं बने: { $why }
 status-looking = आयात के लिए फ़ाइलें खोजी जा रही हैं…
 status-nothing-to-import = आयात करने को कुछ नहीं है: कोई वीडियो, चित्र या ऑडियो फ़ाइल नहीं
 status-items-deleted = { $n } आइटम मिटाए गए। पूर्ववत करने पर वे लौट आएँगे
+status-deleted = मिटाया गया: { $names }। पूर्ववत करने पर सब लौट आएगा
 status-importing = { $n } फ़ाइलें पढ़ी जा रही हैं…
 status-imported = { $n } फ़ाइलें आयात हुईं
 status-imported-sounds = कई ध्वनि ट्रैक हैं; कौन से सुनाई दें, यह “{ $where }” में चुना जाता है

@@ -560,6 +560,10 @@ fn the_bar_above_the_layers_stays_over_them() {
                 .find(|x| *x > search.left());
             let list = list.expect("the line");
             assert!(last.right() <= list, "{what}: {last} over {list}");
+            let bin = h.get_by_role_and_label(Role::Button, tr_in(lang, "action-delete"));
+            let bin = bin.rect();
+            let fits = last.right() <= bin.left() && bin.right() <= list;
+            assert!(fits, "{what}: {bin} between {last} and {list}");
             // Its menu lies over what is there, and all of it is on the screen.
             click_at(&mut h, plus[0].center());
             let screen = h.ctx.content_rect();

@@ -86,7 +86,13 @@ pub(super) fn faults_of(h: &Window) -> Vec<String> {
     faults(in_front(h), h.ctx.content_rect())
 }
 
-fn window(size: Vec2, lang: Lang, file: &str, look: Option<Theme>, show: &str) -> Window {
+pub(super) fn window(
+    size: Vec2,
+    lang: Lang,
+    file: &str,
+    look: Option<Theme>,
+    show: &str,
+) -> Window {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/");
     // A copy: what a test changes would go into a journal next to the example.
     let path = std::path::PathBuf::from(format!("{dir}{file}.mish"));
@@ -169,7 +175,7 @@ fn versions() -> Dialog {
     })
 }
 
-fn dialogs() -> Vec<Dialog> {
+pub(super) fn dialogs() -> Vec<Dialog> {
     // With the button that saves its size.
     let mut odd = crate::dialogs::CompForm::new("Main".into());
     (odd.width, odd.height) = (12_345.0, 12_345.0);
@@ -523,6 +529,7 @@ fn long_names_in_lists_end_with_dots() {
                     selected: false,
                     open: false,
                     alternate: false,
+                    kept: 0.0,
                 };
                 row.show(ui);
             });
@@ -1664,7 +1671,7 @@ impl Scene {
 }
 
 /// Show the properties of the selected layer at the top of the timeline.
-fn unfold(h: &mut Window) {
+pub(super) fn unfold(h: &mut Window) {
     expand(h);
     let comp = h.state().active_comp.expect("a composition");
     let above = {
@@ -1677,7 +1684,7 @@ fn unfold(h: &mut Window) {
     h.run_steps(2);
 }
 
-fn project(h: &Window) -> &mish_core::Project {
+pub(super) fn project(h: &Window) -> &mish_core::Project {
     h.state().session.as_ref().expect("open").doc.project()
 }
 
@@ -2029,7 +2036,7 @@ fn pictures_of_themes() {
 /// The title of the text example with everything that a text can have: a mask that it goes
 /// along, an animator with both kinds of selectors, and the effects that read another layer.
 /// The other layers are there to choose from.
-fn dressed(h: &mut Window) {
+pub(super) fn dressed(h: &mut Window) {
     use crate::animators::{New, Preset, add};
     use mish_core::animator::SelectorKind;
     use mish_core::drawing::Mask;

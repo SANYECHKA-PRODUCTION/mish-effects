@@ -32,6 +32,7 @@ icons! {
     AlignLeft => "align-left",
     AlignRight => "align-right",
     Animator => "animator",
+    Bin => "bin",
     Blend => "blend",
     Camera => "camera",
     Check => "check",

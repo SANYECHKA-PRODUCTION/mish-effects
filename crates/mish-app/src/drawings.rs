@@ -97,7 +97,7 @@ fn said(what: What) -> &'static str {
 /// The list of what did not come over, file by file.
 pub fn missed(ctx: &egui::Context, m: &Missed) -> Outcome {
     let mut out = Outcome::Stay;
-    let resp = egui::Modal::new(egui::Id::unique("drawing-missed"))
+    let resp = crate::movable::Window::new(egui::Id::unique("drawing-missed"))
         .frame(dialogs::frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(480.0);

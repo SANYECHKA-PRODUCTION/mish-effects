@@ -18,6 +18,7 @@ pub(super) struct World {
     /// Where the timeline was laid out, for the test to aim at.
     pub area: Rect,
     run: Option<Action>,
+    delete: Option<Delete>,
     columns: crate::settings::Columns,
     waves: crate::waveforms::Waveforms,
 }
@@ -64,6 +65,7 @@ pub(super) fn world(layers: usize) -> World {
         frame: 0,
         area: Rect::NOTHING,
         run: None,
+        delete: None,
         columns: Default::default(),
         waves: crate::waveforms::Waveforms::new(egui::Context::default()),
     }
@@ -160,6 +162,7 @@ pub(super) fn harness(w: World) -> Harness<'static, World> {
                         waves: &mut w.waves,
                         style: Default::default(),
                         run: &mut w.run,
+                        delete: &mut w.delete,
                         apply: &mut None,
                         cached: &[],
                         times: Default::default(),

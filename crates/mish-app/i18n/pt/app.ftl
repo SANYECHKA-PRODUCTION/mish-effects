@@ -81,6 +81,7 @@ status-items-deleted = { $n ->
         [one] { $n } item excluído
        *[other] { $n } itens excluídos
     }. Desfazer traz tudo de volta
+status-deleted = Excluído: { $names }. Desfazer traz tudo de volta
 status-importing = { $n ->
         [one] Lendo um arquivo
        *[other] Lendo { $n } arquivos

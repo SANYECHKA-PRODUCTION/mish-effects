@@ -81,6 +81,7 @@ status-items-deleted = { $n ->
         [one] { $n } elemento eliminato
        *[other] { $n } elementi eliminati
     }. Annulla per recuperarli
+status-deleted = Eliminato: { $names }. Annulla per recuperare tutto
 status-importing = { $n ->
         [one] Lettura di un file
        *[other] Lettura di { $n } file

@@ -16,6 +16,7 @@ mod animators;
 mod app;
 mod audio_panel;
 mod backdrop;
+mod bin;
 mod cache_bar;
 mod cache_settings;
 mod colour;
@@ -41,6 +42,7 @@ mod icons;
 mod info;
 mod items;
 mod keeper;
+mod movable;
 mod objects;
 mod panels;
 #[cfg(test)]

@@ -75,6 +75,7 @@ status-bake-failed = Ключові кадри не створено: { $why }
 status-looking = Пошук файлів для імпорту…
 status-nothing-to-import = Немає що імпортувати: відео, зображень або звуку не знайдено
 status-items-deleted = Видалено елементів: { $n }. Скасування їх поверне
+status-deleted = Видалено: { $names }. Скасування все поверне
 status-importing = Читання файлів: { $n }…
 status-imported = Імпортовано файлів: { $n }
 status-imported-sounds = Звукових доріжок кілька: які з них чути, вибирається у вікні «{ $where }»
