@@ -10,6 +10,7 @@ action-import = 导入
 action-import-folder = 导入文件夹
 action-new-folder = 新建文件夹
 action-export = 导出
+action-export-lottie = 导出为 Lottie
 action-new-comp = 新建合成
 action-comp-settings = 合成设置
 action-new-text = 新建文本图层

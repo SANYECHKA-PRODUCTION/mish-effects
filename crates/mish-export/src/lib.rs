@@ -6,6 +6,7 @@
 mod film;
 mod flow;
 mod layers;
+mod lottie;
 mod part;
 pub mod proxy;
 mod report;
@@ -13,6 +14,7 @@ mod run;
 mod size;
 mod work;
 
+pub use lottie::{lottie, write_lottie};
 use mish_core::layer::LayerKind;
 use mish_core::{Comp, Id, Layer, Project};
 use mish_media::proto::{AudioCodec, VideoCodec};

@@ -10,6 +10,7 @@ action-import = Імпорт
 action-import-folder = Імпорт папки
 action-new-folder = Нова папка
 action-export = Експорт
+action-export-lottie = Експорт у Lottie
 action-new-comp = Нова композиція
 action-comp-settings = Налаштування композиції
 action-new-text = Новий текстовий шар

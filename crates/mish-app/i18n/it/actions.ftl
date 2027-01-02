@@ -10,6 +10,7 @@ action-import = Importa
 action-import-folder = Importa cartella
 action-new-folder = Nuova cartella
 action-export = Esporta
+action-export-lottie = Esporta come Lottie
 action-new-comp = Nuova composizione
 action-comp-settings = Impostazioni composizione
 action-new-text = Nuovo livello di testo

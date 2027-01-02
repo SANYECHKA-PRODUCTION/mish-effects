@@ -81,6 +81,7 @@ impl MishApp {
                     clicked = clicked.or(self.menu_item(ui, Action::Import));
                     clicked = clicked.or(self.menu_item(ui, Action::ImportFolder));
                     clicked = clicked.or(self.menu_item(ui, Action::Export));
+                    clicked = clicked.or(self.menu_item(ui, Action::ExportLottie));
                     ui.separator();
                     clicked = clicked.or(self.menu_item(ui, Action::FootageSettings));
                     clicked = clicked.or(self.menu_item(ui, Action::ReplaceFootage));

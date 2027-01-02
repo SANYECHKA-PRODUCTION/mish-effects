@@ -46,6 +46,7 @@ fails when it is out of date.
 | Find Missing Files |  |  |
 | Collect Project with Files |  |  |
 | Export | `⌘E` | `Ctrl+E` |
+| Export as Lottie |  |  |
 
 ### Edit
 

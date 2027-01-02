@@ -10,6 +10,7 @@ action-import = आयात करें
 action-import-folder = फ़ोल्डर आयात करें
 action-new-folder = नया फ़ोल्डर
 action-export = निर्यात करें
+action-export-lottie = Lottie के रूप में निर्यात करें
 action-new-comp = नई कंपोज़िशन
 action-comp-settings = कंपोज़िशन सेटिंग
 action-new-text = नई टेक्स्ट लेयर

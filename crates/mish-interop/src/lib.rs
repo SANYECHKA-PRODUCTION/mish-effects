@@ -6,12 +6,15 @@
 //! read and how far is tracked in docs/PARITY.md.
 #![forbid(unsafe_code)]
 
+pub mod lottie;
 pub mod pdf;
 pub mod psd;
 pub mod svg;
+#[cfg(test)]
+mod testing;
 
 /// Files that are read as drawings, by extension.
-pub const KINDS: &[&str] = &["svg", "pdf", "ai", "psd", "psb"];
+pub const KINDS: &[&str] = &["svg", "pdf", "ai", "psd", "psb", "json"];
 
 pub fn is_drawing(file: &std::path::Path) -> bool {
     let kind = file.extension().and_then(|x| x.to_str());
@@ -36,6 +39,8 @@ pub fn read(data: &[u8], names: &svg::Names<'_>) -> Result<svg::Drawing, svg::Er
         psd::read(data, names)
     } else if pdf::is_postscript(data) {
         Err(svg::Error::PostScript)
+    } else if lottie::is_lottie(data) {
+        lottie::read(data, names)
     } else {
         svg::read(data, names)
     }

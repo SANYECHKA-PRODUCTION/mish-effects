@@ -10,6 +10,7 @@ action-import = Importer
 action-import-folder = Importer un dossier
 action-new-folder = Nouveau dossier
 action-export = Exporter
+action-export-lottie = Exporter en Lottie
 action-new-comp = Nouvelle composition
 action-comp-settings = Réglages de la composition
 action-new-text = Nouveau calque de texte
