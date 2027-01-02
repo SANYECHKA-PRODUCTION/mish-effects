@@ -4,12 +4,13 @@
 //! Errors of the libraries and of the system are written for a log, in English. What a person
 //! can do something about has a message of its own here; anything else is shown as it is.
 
+use crate::actions::Action;
 use crate::i18n::{tr, trf};
 use mish_audio::player::PlayError;
 use mish_export::{ExportError, Unfit};
 use mish_media::client::MediaError;
 use mish_media::proto::ErrorKind as Helper;
-use mish_project::LoadError;
+use mish_project::{LoadError, SaveError};
 use mish_render::RenderError;
 use mish_render::plan::PlanError;
 use std::error::Error;
@@ -33,6 +34,10 @@ fn known(e: &(dyn Error + 'static)) -> Option<String> {
     }
     if let Some(e) = e.downcast_ref::<LoadError>() {
         return of_project(e);
+    }
+    if let Some(SaveError::ReadOnly) = e.downcast_ref::<SaveError>() {
+        let place = tr(Action::SaveAs.label_key());
+        return Some(trf("why-file-read-only", &[("where", place.into())]));
     }
     if let Some(e) = e.downcast_ref::<MediaError>() {
         return of_media(e);

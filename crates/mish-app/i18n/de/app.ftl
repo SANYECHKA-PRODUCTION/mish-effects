@@ -171,6 +171,7 @@ why-not-found = Datei oder Ordner nicht gefunden
 why-denied = Zugriff verweigert
 why-disk-full = auf dem Datenträger ist kein Platz mehr
 why-read-only = der Datenträger ist schreibgeschützt
+why-file-read-only = die Datei ist schreibgeschützt; „{ $where }“ schreibt in eine andere
 why-damaged = das ist kein MISH-Projekt, oder die Datei ist beschädigt ({ $detail })
 why-newer = es wurde mit einer neueren Version von MISH Effects gespeichert
 why-too-large = die Datei ist zu groß

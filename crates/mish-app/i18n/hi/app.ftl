@@ -144,6 +144,7 @@ why-not-found = फ़ाइल या फ़ोल्डर नहीं मि
 why-denied = पहुँच की अनुमति नहीं है
 why-disk-full = डिस्क पर जगह नहीं बची
 why-read-only = डिस्क केवल पढ़ी जा सकती है
+why-file-read-only = फ़ाइल केवल पढ़ी जा सकती है; “{ $where }” से दूसरी फ़ाइल में सहेजा जा सकता है
 why-damaged = यह MISH प्रोजेक्ट नहीं है या फ़ाइल खराब है ({ $detail })
 why-newer = इसे MISH Effects के नए संस्करण में सहेजा गया था
 why-too-large = फ़ाइल बहुत बड़ी है

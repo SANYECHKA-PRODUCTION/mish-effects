@@ -144,6 +144,7 @@ why-not-found = файл немесе қалта табылмады
 why-denied = рұқсат жоқ
 why-disk-full = дискіде орын жоқ
 why-read-only = диск тек оқуға арналған
+why-file-read-only = файл тек оқуға арналған; «{ $where }» жобаны басқа файлға жазады
 why-damaged = бұл MISH жобасы емес немесе файл бүлінген ({ $detail })
 why-newer = ол MISH Effects бағдарламасының жаңарақ нұсқасында сақталған
 why-too-large = файл тым үлкен

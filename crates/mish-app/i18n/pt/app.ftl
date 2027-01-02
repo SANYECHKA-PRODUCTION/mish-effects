@@ -171,6 +171,7 @@ why-not-found = arquivo ou pasta não encontrado
 why-denied = acesso negado
 why-disk-full = não há mais espaço no disco
 why-read-only = o disco é somente leitura
+why-file-read-only = o arquivo é somente leitura; “{ $where }” grava em outro
 why-damaged = não é um projeto MISH ou está danificado ({ $detail })
 why-newer = foi salvo em uma versão mais recente do MISH Effects
 why-too-large = o arquivo é grande demais

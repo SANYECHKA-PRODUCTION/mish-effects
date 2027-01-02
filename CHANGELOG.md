@@ -17,6 +17,7 @@
 - Before the start the queue says which files and fonts are missing, and whether the disk may be too small.
 - A render that waits in the queue stays with the project it was made for when another one is opened. Before, it rendered whatever had the same number there, into the old file. Its frames follow the composition when that gets another length or frame rate, and a `#` in the name of a folder stays where it is instead of becoming a number.
 - Files go into the project they were dropped on, also when another one is opened before they are read: that one waits, and what came in is asked about like any other change. Before, they arrived in the project that was opened.
+- Save leaves a project file alone that can only be read, and says so; it used to replace it and make it writable. The mode of a file stays as it was, too.
 
 ## 0.2.1, January 2027
 

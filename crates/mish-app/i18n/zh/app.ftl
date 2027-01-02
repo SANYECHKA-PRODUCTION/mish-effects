@@ -144,6 +144,7 @@ why-not-found = 找不到文件或文件夹
 why-denied = 没有访问权限
 why-disk-full = 磁盘空间已满
 why-read-only = 磁盘为只读
+why-file-read-only = 文件为只读，可用“{ $where }”保存到另一个文件
 why-damaged = 这不是 MISH 项目，或文件已损坏 ({ $detail })
 why-newer = 它是用更新版本的 MISH Effects 保存的
 why-too-large = 文件过大

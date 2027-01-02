@@ -178,6 +178,7 @@ why-not-found = the file or folder was not found
 why-denied = access is denied
 why-disk-full = there is no space left on the disk
 why-read-only = the disk can only be read
+why-file-read-only = the file can only be read; “{ $where }” writes another one
 why-damaged = it is not a MISH project, or it is damaged ({ $detail })
 why-newer = it was saved by a newer version of MISH Effects
 why-too-large = the file is too large

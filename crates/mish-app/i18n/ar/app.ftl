@@ -150,6 +150,7 @@ why-not-found = لم يُعثر على الملف أو المجلد
 why-denied = الوصول مرفوض
 why-disk-full = لا توجد مساحة على القرص
 why-read-only = القرص للقراءة فقط
+why-file-read-only = الملف للقراءة فقط؛ يمكن الحفظ في ملف آخر عبر «{ $where }»
 why-damaged = هذا ليس مشروع MISH أو أن الملف تالف ({ $detail })
 why-newer = حُفظ بإصدار أحدث من MISH Effects
 why-too-large = الملف كبير جدًا

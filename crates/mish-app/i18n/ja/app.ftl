@@ -144,6 +144,7 @@ why-not-found = ファイルまたはフォルダーが見つかりません
 why-denied = アクセスが許可されていません
 why-disk-full = ディスクの空き容量がありません
 why-read-only = ディスクは読み取り専用です
+why-file-read-only = ファイルは読み取り専用です。「{ $where }」で別のファイルに保存できます
 why-damaged = MISH プロジェクトではないか、ファイルが壊れています ({ $detail })
 why-newer = より新しいバージョンの MISH Effects で保存されています
 why-too-large = ファイルが大きすぎます
