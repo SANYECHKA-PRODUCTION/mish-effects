@@ -140,6 +140,12 @@ status-collecting = Копіювання файлів: { $percent } %
 status-collected = Скопійовано файлів: { $n }, { $size }: { $path }
 status-collect-missing = Не знайдено файлів: { $n }
 status-collect-stopped = Копіювання зупинено, нову папку видалено
+status-proxy = Створення проксі: { $percent } %
+status-proxy-more = у черзі: { $n }
+status-proxy-made = { $name } тепер показується з проксі. Рендер іде із самого файлу
+status-proxy-lost = Не вдалося прочитати кадрів: { $n }
+status-proxy-stopped = Створення проксі зупинено, недороблений видалено
+status-proxy-failed = Не вдалося створити проксі для { $name }: { $why }
 status-collect-failed = Проєкт не зібрано: { $why }
 
 # Why something did not work: put after a colon, so without a capital and a full stop.

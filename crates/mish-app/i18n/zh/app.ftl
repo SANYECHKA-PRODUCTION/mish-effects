@@ -135,6 +135,12 @@ status-collecting = 正在复制文件：{ $percent } %
 status-collected = 已复制 { $n } 个文件，{ $size }：{ $path }
 status-collect-missing = 未找到 { $n } 个文件
 status-collect-stopped = 已停止复制，新文件夹已移除
+status-proxy = 正在创建代理：{ $percent } %
+status-proxy-more = 等待中：{ $n }
+status-proxy-made = { $name } 现在用代理显示。渲染使用原始文件
+status-proxy-lost = 无法读取的帧数：{ $n }
+status-proxy-stopped = 已停止创建代理，未完成的代理已移除
+status-proxy-failed = 无法创建 { $name } 的代理：{ $why }
 status-collect-failed = 项目未能收集：{ $why }
 
 # Why something did not work: put after a colon, so without a capital and a full stop.

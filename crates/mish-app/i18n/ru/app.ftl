@@ -172,6 +172,12 @@ status-collected = Скопировано: { $n ->
     }, { $size }: { $path }
 status-collect-missing = Не найдено файлов: { $n }
 status-collect-stopped = Копирование остановлено, новая папка удалена
+status-proxy = Создание прокси: { $percent } %
+status-proxy-more = в очереди: { $n }
+status-proxy-made = { $name } теперь показывается из прокси. Рендер идёт с самого файла
+status-proxy-lost = Не удалось прочитать кадров: { $n }
+status-proxy-stopped = Создание прокси остановлено, недоделанный удалён
+status-proxy-failed = Не удалось создать прокси для { $name }: { $why }
 status-collect-failed = Собрать проект не удалось: { $why }
 
 # Почему не получилось: стоит после двоеточия, поэтому без заглавной буквы и точки.

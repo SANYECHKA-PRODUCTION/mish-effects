@@ -135,6 +135,12 @@ status-collecting = 파일 복사 중: { $percent } %
 status-collected = 파일 { $n }개 복사됨, { $size }: { $path }
 status-collect-missing = 파일 { $n }개를 찾을 수 없습니다
 status-collect-stopped = 복사를 중지하고 새 폴더를 제거했습니다
+status-proxy = 프록시 만드는 중: { $percent } %
+status-proxy-more = 대기 중: { $n }
+status-proxy-made = 이제 { $name }을(를) 프록시로 표시합니다. 렌더링은 원본 파일로 합니다
+status-proxy-lost = 읽을 수 없는 프레임: { $n }
+status-proxy-stopped = 프록시 만들기를 중지하고 완성되지 않은 것을 제거했습니다
+status-proxy-failed = { $name }의 프록시를 만들 수 없습니다: { $why }
 status-collect-failed = 프로젝트를 모으지 못함: { $why }
 
 # Why something did not work: put after a colon, so without a capital and a full stop.
