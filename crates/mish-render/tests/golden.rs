@@ -21,7 +21,8 @@
 //! picture elsewhere: mirror, offset, tiles and transform; and fractal noise. `examples/distort.mish` has a card for
 //! each effect that bends the picture, `examples/drawn.mish` one for each that draws, and
 //! `examples/strokes.mish` for what a brush does along masks. `examples/bends.mish` has every shape
-//! that a layer is bent into, `examples/outlines.mish` what goes by the outlines of masks, a glass that
+//! that a layer is bent into, `examples/meshes.mish` layers that are pulled by points and by a mesh,
+//! `examples/outlines.mish` what goes by the outlines of masks, a glass that
 //! blends, shells and a small picture made larger. `examples/keys.mish` has every key on the same subject before a
 //! green screen, with hair, glass, a shadow and a yellow ball. `examples/mattes.mish` has what is
 //! done to a matte afterwards, and to channels. `examples/time.mish` has the same moving picture with
@@ -253,6 +254,11 @@ fn drawn_example_matches_the_reference_on_this_backend() {
 #[test]
 fn bends_example_matches_the_reference_on_this_backend() {
     matches("bends", "Bends", "bends");
+}
+
+#[test]
+fn meshes_example_matches_the_reference_on_this_backend() {
+    matches("meshes", "Meshes", "meshes");
 }
 
 #[test]
