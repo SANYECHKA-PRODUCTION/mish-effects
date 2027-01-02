@@ -7,8 +7,9 @@ use common::{B, S, at, close, render, render_with};
 use mish_core::drawing::{Mask, MaskMode};
 use mish_core::effect::Effect;
 use mish_core::layer::{BlendMode, LayerKind, Switch, props};
+use mish_core::paint::{PAINT, Stroke, Tool};
 use mish_core::project::{BitDepth, MotionBlur};
-use mish_core::property::PropGroup;
+use mish_core::property::{PropGroup, Property};
 use mish_core::value::BezierPath;
 use mish_core::{Command, Id, Interp, Keyframe, LayerRef, Time, Value};
 use mish_render::{Engine, RenderSettings};
@@ -659,7 +660,37 @@ fn random_effects(part: usize) {
                         values.push((p.id, v));
                     }
                 }
-                effect(&mut b, l, d.id, &values);
+                let id = effect(&mut b, l, d.id, &values);
+                let strokes = if d.id == PAINT { pick(&mut rng, 5) } else { 0 };
+                for _ in 0..strokes {
+                    let n = 1 + pick(&mut rng, 5);
+                    let mut all = || (0..n).map(|_| [num(&mut rng), num(&mut rng)]).collect();
+                    let path = BezierPath {
+                        vertices: all(),
+                        in_tangents: all(),
+                        out_tangents: all(),
+                        pressure: (0..n).map(|i| [1.0, 0.0, 0.4][i % 3]).collect(),
+                        ..BezierPath::default()
+                    };
+                    let tool = Tool::ALL[pick(&mut rng, Tool::ALL.len())];
+                    let mut props = Stroke::props(tool, path);
+                    for (name, p) in tool.defaults() {
+                        let v = match p.value {
+                            Value::Scalar(_) => Value::Scalar(num(&mut rng)),
+                            Value::Color(_) => Value::Color([(); 4].map(|()| num(&mut rng))),
+                            _ => continue,
+                        };
+                        props.insert(&[name.to_owned()], Property::new(v));
+                    }
+                    let stroke = Stroke::new(b.p().peek_id(), tool);
+                    b.ap(Command::AddStroke {
+                        at: l,
+                        effect: id,
+                        index: 0,
+                        stroke,
+                        props,
+                    });
+                }
             }
         }
         if pick(&mut rng, 5) == 0 {
@@ -682,9 +713,10 @@ fn random_effects(part: usize) {
                 eprintln!("{depth:?} {:?} {:?}", l.blend_mode, l.switches);
                 for e in &l.effects {
                     let own = |(p, v): (Vec<String>, &mish_core::property::Property)| {
-                        (p[1] == e.id.0.to_string()).then(|| format!("{}={:?}", p[2], v.value))
+                        let name = || p[2..].join(".");
+                        (p[1] == e.id.0.to_string()).then(|| format!("{}={:?}", name(), v.value))
                     };
-                    let all = l.props.walk().into_iter().filter(|(p, _)| p.len() == 3);
+                    let all = l.props.walk().into_iter().filter(|(p, _)| p.len() >= 3);
                     eprintln!("  {} {:?}", e.kind, all.filter_map(own).collect::<Vec<_>>());
                 }
             }

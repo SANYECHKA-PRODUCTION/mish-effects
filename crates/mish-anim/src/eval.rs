@@ -736,12 +736,17 @@ mod tests {
         assert!(!morphable(&none, &bezier(&[[0.0; 2]], false)));
     }
 
-    /// A line that a hand has drawn, without tangents.
+    /// A line that a hand has drawn, straight and evenly from vertex to vertex.
     fn drawn(points: &[[f64; 2]], pressure: &[f64]) -> BezierPath {
+        let n = points.len();
+        let toward = |i: usize, j: usize| {
+            let (a, b) = (points[i], points[j.min(n - 1)]);
+            [(b[0] - a[0]) / 3.0, (b[1] - a[1]) / 3.0]
+        };
         BezierPath {
             vertices: points.to_vec(),
-            in_tangents: vec![[0.0; 2]; points.len()],
-            out_tangents: vec![[0.0; 2]; points.len()],
+            in_tangents: (0..n).map(|i| toward(i, i.saturating_sub(1))).collect(),
+            out_tangents: (0..n).map(|i| toward(i, i + 1)).collect(),
             pressure: pressure.to_vec(),
             ..BezierPath::default()
         }
