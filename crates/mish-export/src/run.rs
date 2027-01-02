@@ -116,7 +116,9 @@ fn print(project: &Project, comp: Id, o: &Output, how: &How) -> String {
         // What cannot be written down is never the same.
         Err(_) => std::time::SystemTime::now().hash(&mut h),
     }
-    (comp.0, how.from, how.to, how.hardware, how.allow_missing).hash(&mut h);
+    // What no graphics card encodes stays as it is if one breaks down.
+    let hardware = how.hardware && matches!(o.kind, Kind::Movie(c) if c.on_card());
+    (comp.0, how.from, how.to, hardware, how.allow_missing).hash(&mut h);
     format!("{:?} {:?} {:?}", o.kind, o.audio, o.transparent).hash(&mut h);
     // A file by the same name may have something else in it now.
     for id in used_footage(project, comp) {
@@ -199,7 +201,40 @@ enum End {
 ///
 /// What is cut off in another way, or left, goes on where it was when the same is asked for
 /// again, and the file is the same then. Until it is whole there is a folder beside it.
+///
+/// An encoder of the graphics card may break down in the middle, when its driver does or others
+/// take all there is of it. Then the render goes on by itself where it was, and without the card if
+/// that does not help: all of the film then, for what another encoder makes cannot follow the
+/// pieces that are there. `progress` hears of the frames before once more.
 pub fn export_all(
+    engine: &mut Engine,
+    project: &Project,
+    comp: Id,
+    files: &[Output],
+    how: &How,
+    progress: &mut dyn FnMut(i64, i64) -> Go,
+) -> Result<Vec<Report>, ExportError> {
+    let mut how = *how;
+    let mut before = None;
+    loop {
+        let mut began = None;
+        let mut hear = |done, all| {
+            began.get_or_insert(done);
+            progress(done, all)
+        };
+        match once(engine, project, comp, files, &how, &mut hear) {
+            Err(ExportError::Card(_)) if how.hardware => {}
+            done => return done,
+        }
+        // The card gets one more chance only if this one began farther on than any before, or a
+        // driver that fails here and there would have it begin for ever.
+        how.hardware = began > before;
+        before = began;
+    }
+}
+
+/// [`export_all`] until something goes wrong.
+fn once(
     engine: &mut Engine,
     project: &Project,
     comp: Id,

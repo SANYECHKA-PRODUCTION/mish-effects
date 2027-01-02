@@ -97,6 +97,10 @@ pub enum ExportError {
     // the source.
     #[error("{0}")]
     Media(#[from] MediaError),
+    /// An encoder of the graphics card broke down in the middle. The render goes on without it, so
+    /// this is only told if that is not possible.
+    #[error("{0}")]
+    Card(#[source] MediaError),
     #[error("{0}")]
     Render(#[from] RenderError),
     #[error("{0}")]
