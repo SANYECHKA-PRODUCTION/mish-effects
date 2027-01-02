@@ -64,6 +64,7 @@ status-no-sound = 소리 없이 재생 중: { $why }
 status-no-media = 푸티지를 표시할 수 없음: 미디어 도우미가 없습니다
 status-version = v{ $version }  alpha
 status-opening = { $path } 여는 중…
+status-opens-after-files = 이 프로젝트의 파일을 다 읽으면 다른 프로젝트를 엽니다
 status-new-shape-layer = 새 모양 레이어: 그림 옆의 도구로 그리거나 타임라인에서 모양을 추가하세요
 status-open-failed = { $path }을(를) 열 수 없음: { $why }
 status-nothing-to-paste = 이 키프레임은 맞지 않습니다: 같은 속성이 있고 잠기지 않은 레이어를 선택하세요

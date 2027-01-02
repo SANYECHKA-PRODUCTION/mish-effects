@@ -68,6 +68,7 @@ status-no-sound = Playing without sound: { $why }
 status-no-media = Footage cannot be shown: the media helper is missing
 status-version = v{ $version }  alpha
 status-opening = Opening { $path }…
+status-opens-after-files = The other project opens as soon as the files for this one are read
 status-new-shape-layer = New shape layer: draw on it with the tools beside the picture, or add shapes in the timeline
 status-open-failed = Could not open { $path }: { $why }
 status-nothing-to-paste = These keyframes do not fit: select a layer with the same property, not locked

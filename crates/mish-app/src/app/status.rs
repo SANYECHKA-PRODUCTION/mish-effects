@@ -74,7 +74,7 @@ impl MishApp {
         let mut others = TEXT;
         for there in [
             self.media_problem.is_some(),
-            self.notice.is_some() || said,
+            self.after_work.is_some() || self.notice.is_some() || said,
             self.jobs.collecting().is_some(),
         ] {
             others += if there { COPYING } else { 0.0 };
@@ -92,9 +92,11 @@ impl MishApp {
     /// What draws, what is wrong, and what was done last, from the left.
     fn messages(&self, ui: &mut Ui) {
         let p = self.theme().palette();
-        let status = self
-            .notice
-            .as_deref()
+        // Before what the files say of themselves: somebody asked for a project, and sees none.
+        let waits = self.after_work.as_ref();
+        let status = waits
+            .map(|_| tr("status-opens-after-files"))
+            .or(self.notice.as_deref())
             .or(self.session.as_ref().map(|s| s.status.as_str()))
             .filter(|s| !s.is_empty());
         let copying = self.jobs.collecting().map_or(0.0, |_| COPYING);

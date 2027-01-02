@@ -64,6 +64,7 @@ status-no-sound = 音声なしで再生中：{ $why }
 status-no-media = フッテージを表示できません：メディアヘルパーがありません
 status-version = v{ $version }  alpha
 status-opening = { $path } を開いています…
+status-opens-after-files = このプロジェクトのファイルを読み取り次第、別のプロジェクトを開きます
 status-new-shape-layer = 新規シェイプレイヤー：画像の横のツールで描くか、タイムラインでシェイプを追加してください
 status-open-failed = { $path } を開けませんでした：{ $why }
 status-nothing-to-paste = これらのキーフレームは合いません：同じプロパティを持つ、ロックされていないレイヤーを選択してください

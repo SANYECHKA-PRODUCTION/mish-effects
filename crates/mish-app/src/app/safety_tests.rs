@@ -7,6 +7,7 @@ use super::scenario::Dropped;
 use super::{Launch, MishApp};
 use crate::actions::Action;
 use crate::dialogs::{After, Dialog};
+use crate::files::Done;
 use crate::i18n::Lang;
 use crate::session::{Access, Session};
 use egui_kittest::Harness;
@@ -239,12 +240,29 @@ fn a_project_that_the_system_asks_for_opens_in_the_window() {
 fn files_arrive_in_the_project_they_were_dropped_on() {
     let dir = scratch("dropped");
     let (mut h, [monday, tuesday], drawing) = two_projects(&dir);
+    // Something else for this project goes on until the test lets it end.
+    let (end, ends) = std::sync::mpsc::channel::<()>();
+    h.state_mut().jobs.spawn_here(move || {
+        let _ = ends.recv();
+        Done::Parts(String::new(), Vec::new(), Vec::new())
+    });
     for file in [drawing, tuesday.clone()] {
         let dropped = std::sync::Arc::new(Dropped(file));
         h.input_mut().dropped_files.push(dropped);
         h.step();
     }
+    // Whoever asked for the project is told why it is not there, all the time.
+    let waits = "The other project opens as soon as the files for this one are read";
+    h.get_by_label(waits);
+    wait(&mut h, |a| {
+        let s = a.session.as_ref().expect("session");
+        s.doc.project().items.len() == 2
+    });
+    h.get_by_label(waits);
+    assert_eq!(h.state().dialog, Dialog::None);
+    end.send(()).expect("it waits");
     wait(&mut h, |a| !a.jobs.busy());
+    assert!(h.query_by_label(waits).is_none());
     assert_eq!(comps(&h), ["Monday", "logo"]);
     // The drawing is a change like any other, so it is asked about.
     let Dialog::Unsaved(next) = &h.state().dialog else {

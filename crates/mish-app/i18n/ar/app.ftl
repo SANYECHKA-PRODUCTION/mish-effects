@@ -64,6 +64,7 @@ status-no-sound = تشغيل بلا صوت: { $why }
 status-no-media = تعذّر عرض اللقطات: مساعد الوسائط مفقود
 status-version = v{ $version }  alpha
 status-opening = جارٍ فتح { $path }…
+status-opens-after-files = سيُفتح المشروع الآخر فور قراءة ملفات هذا المشروع
 status-new-shape-layer = طبقة شكل جديدة: ارسم عليها بالأدوات المجاورة للصورة، أو أضف أشكالًا في الخط الزمني
 status-open-failed = تعذّر فتح { $path }: { $why }
 status-nothing-to-paste = هذه الإطارات الرئيسية غير مناسبة: حدد طبقة غير مقفلة لها الخاصية نفسها
