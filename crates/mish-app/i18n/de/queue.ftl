@@ -21,6 +21,7 @@ rq-missing = Footage ist nicht lesbar: { $files }
 rq-odd-sides = Benötigt gerade Seitenlängen, nicht { $w } × { $h }
 rq-too-small = Zu klein: Dieses Format beginnt bei { $w } × { $h }
 rq-too-large = Zu groß: Eine Seite darf höchstens { $most } Pixel haben
+rq-no-frames = Die Komposition endet vor diesen Frames
 rq-stopped = Angehalten
 rq-frames = Frames { $from }–{ $to }
 rq-pause = Pause

@@ -15,6 +15,7 @@
 - One render can write several files, such as a ProRes for the archive, an MP4 to send and a row of pictures: every frame is drawn once. Formats that are wanted together are saved as a template and taken from a menu.
 - Renders can wait: Pause gives the graphics card back, and Go On carries on. The queue says how much time is left, and a log keeps what was rendered, when, how long it took and what went wrong.
 - Before the start the queue says which files and fonts are missing, and whether the disk may be too small.
+- A render that waits in the queue stays with the project it was made for when another one is opened. Before, it rendered whatever had the same number there, into the old file. Its frames follow the composition when that gets another length or frame rate, and a `#` in the name of a folder stays where it is instead of becoming a number.
 
 ## 0.2.1, January 2027
 

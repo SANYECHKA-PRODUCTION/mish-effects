@@ -21,6 +21,7 @@ rq-missing = フッテージを読み込めません：{ $files }
 rq-odd-sides = 辺の長さは偶数にしてください（現在 { $w } × { $h }）
 rq-too-small = 小さすぎます。この形式は { $w } × { $h } 以上です
 rq-too-large = 大きすぎます。1 辺は最大 { $most } ピクセルです
+rq-no-frames = コンポジションはこれらのフレームより前に終わります
 rq-stopped = 停止しました
 rq-frames = フレーム { $from }–{ $to }
 rq-pause = 一時停止

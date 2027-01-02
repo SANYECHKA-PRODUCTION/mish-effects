@@ -3,7 +3,7 @@
 
 use super::preset::free;
 use super::{FILES, Preset, State, Template};
-use mish_core::{Id, Project};
+use mish_core::{FrameRate, Id, Project};
 use mish_export::Unfit;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -41,11 +41,20 @@ pub struct Item {
     pub name: String,
     /// What is made of every frame. There is one at least.
     pub files: Vec<File>,
-    /// Frames `[from, to)`.
+    /// Frames `[from, to)` of the composition as it was when it was added: see [`Item::frames`].
     pub range: [i64; 2],
+    /// How fast the composition was then. None if the frames count as they are.
+    pub rate: Option<FrameRate>,
     pub state: State,
-    /// The project it was begun with, if that was in an earlier window.
+    /// The project it belongs to, if that is not the open one: it was begun in an earlier window,
+    /// or another project was opened since.
     pub(super) own: Option<Arc<Project>>,
+    /// The file of that project, if it has one: opened again, it is the open one once more.
+    pub(super) home: Option<PathBuf>,
+    /// The frames that were asked for when it was started last.
+    pub(super) made: Option<[i64; 2]>,
+    /// It was begun in an earlier window and cut off there.
+    pub(super) kept: bool,
     /// Layers whose footage is not there come out empty.
     pub(super) allow_missing: bool,
     /// It may have left something on the disk.
@@ -60,8 +69,12 @@ impl Item {
             name,
             files: vec![File::new(out)],
             range,
+            rate: None,
             state: State::Queued,
             own: None,
+            home: None,
+            made: None,
+            kept: false,
             allow_missing: false,
             begun: false,
         }
@@ -71,9 +84,41 @@ impl Item {
         self.own.as_deref().or(open)
     }
 
+    /// The frames `[from, to)` that it makes: the same piece of time as when it was added, as far
+    /// as the composition has it now. None are left if `to` is not after `from`.
+    pub fn frames(&self, open: Option<&Project>) -> [i64; 2] {
+        let Some(c) = self.project(open).and_then(|p| p.comp(self.comp)) else {
+            return self.range;
+        };
+        let now = c.settings.frame_rate;
+        let [mut from, mut to] = self.range;
+        if let Some(then) = self.rate.filter(|then| *then != now) {
+            from = now.time_to_frame(then.frame_to_time(from));
+            // A frame that it ends in belongs to it.
+            let end = then.frame_to_time(to);
+            to = now.time_to_frame(end);
+            to += i64::from(now.frame_to_time(to) < end);
+        }
+        [from, to.min(c.settings.duration_frames())]
+    }
+
+    /// The frames to be named beside it: those it makes, or made if it was started already.
+    pub fn named(&self, open: Option<&Project>) -> [i64; 2] {
+        let now = match self.made {
+            Some(made) if !self.state.waits() => made,
+            _ => self.frames(open),
+        };
+        // Of a composition that is too short now it says which ones it was to be.
+        if now[0] < now[1] { now } else { self.range }
+    }
+
     /// Why it cannot be rendered as it is set, if so.
     pub fn unfit(&self, open: Option<&Project>) -> Option<Unfit> {
         let c = self.project(open)?.comp(self.comp)?;
+        let [from, to] = self.frames(open);
+        if to <= from {
+            return Some(Unfit::NoFrames);
+        }
         self.files.iter().find_map(|f| f.preset.0.unfit(c))
     }
 
@@ -131,9 +176,10 @@ impl Item {
             State::Failed(_) | State::Stopped | State::Done(_)
         );
         if over {
-            self.state = match self.own {
-                Some(_) => State::CutOff,
-                None => State::Queued,
+            self.state = if self.kept {
+                State::CutOff
+            } else {
+                State::Queued
             };
         }
     }
@@ -160,7 +206,7 @@ pub(super) fn path_of(f: &File) -> PathBuf {
 
 /// An image sequence's file pattern: `name_#####.ext`.
 fn numbered(out: &std::path::Path) -> PathBuf {
-    if out.to_string_lossy().contains('#') {
+    if mish_export::number_at(out).is_some() {
         return out.to_path_buf();
     }
     let stem = out
@@ -182,6 +228,8 @@ mod tests {
     fn pictures_get_their_number_into_the_name() {
         let png = File::new("/o/f.png".into());
         assert_eq!(path_of(&png), PathBuf::from("/o/f_#####.png"));
+        let inside = File::new("/a#b/f.png".into());
+        assert_eq!(path_of(&inside), PathBuf::from("/a#b/f_#####.png"));
         let film = File::new("/o/f.mp4".into());
         assert_eq!(path_of(&film), film.out);
     }

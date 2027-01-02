@@ -21,6 +21,7 @@ rq-missing = 无法读取素材：{ $files }
 rq-odd-sides = 边长必须为偶数，而不是 { $w } × { $h }
 rq-too-small = 尺寸过小：此格式最小为 { $w } × { $h }
 rq-too-large = 尺寸过大：边长最多 { $most } 像素
+rq-no-frames = 合成在这些帧之前就已结束
 rq-stopped = 已停止
 rq-frames = 第 { $from }–{ $to } 帧
 rq-pause = 暂停

@@ -21,6 +21,7 @@ rq-missing = no se puede leer el material: { $files }
 rq-odd-sides = Los lados deben ser pares, no { $w } × { $h }
 rq-too-small = Demasiado pequeño: este formato empieza en { $w } × { $h }
 rq-too-large = Demasiado grande: un lado admite { $most } píxeles como máximo
+rq-no-frames = La composición termina antes de estos fotogramas
 rq-stopped = Detenido
 rq-frames = fotogramas { $from }–{ $to }
 rq-pause = Pausa

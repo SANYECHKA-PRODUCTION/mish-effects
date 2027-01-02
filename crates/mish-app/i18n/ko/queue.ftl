@@ -21,6 +21,7 @@ rq-missing = 푸티지를 읽을 수 없음: { $files }
 rq-odd-sides = 변의 길이가 짝수여야 합니다(현재 { $w } × { $h })
 rq-too-small = 너무 작습니다. 이 형식은 { $w } × { $h }부터 가능합니다
 rq-too-large = 너무 큽니다. 한 변은 최대 { $most }픽셀입니다
+rq-no-frames = 컴포지션이 이 프레임보다 먼저 끝납니다
 rq-stopped = 중지됨
 rq-frames = 프레임 { $from }–{ $to }
 rq-pause = 일시 정지

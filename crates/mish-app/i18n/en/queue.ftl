@@ -21,6 +21,7 @@ rq-missing = some footage cannot be read: { $files }
 rq-odd-sides = Needs even sides, not { $w } × { $h }
 rq-too-small = Too small: this format begins at { $w } × { $h }
 rq-too-large = Too large: a side may have { $most } pixels at most
+rq-no-frames = The composition ends before these frames
 rq-stopped = Stopped
 rq-frames = frames { $from }–{ $to }
 rq-pause = Pause

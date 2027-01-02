@@ -130,6 +130,9 @@ pub enum Unfit {
     /// The longest side.
     #[error("a side of this format has {0} pixels at most")]
     TooLarge(u32),
+    /// What was to be rendered is not in the composition any more.
+    #[error("the composition ends before these frames")]
+    NoFrames,
 }
 
 /// A picture that could not be written. What the system says about a file is taken out of the

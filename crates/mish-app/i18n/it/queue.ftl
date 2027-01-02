@@ -21,6 +21,7 @@ rq-missing = metraggio non leggibile: { $files }
 rq-odd-sides = Servono lati pari, non { $w } × { $h }
 rq-too-small = Troppo piccolo: questo formato parte da { $w } × { $h }
 rq-too-large = Troppo grande: un lato può avere al massimo { $most } pixel
+rq-no-frames = La composizione finisce prima di questi fotogrammi
 rq-stopped = Fermato
 rq-frames = fotogrammi { $from }–{ $to }
 rq-pause = Pausa

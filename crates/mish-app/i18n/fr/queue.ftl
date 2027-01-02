@@ -21,6 +21,7 @@ rq-missing = métrages illisibles : { $files }
 rq-odd-sides = Les côtés doivent être pairs, et non { $w } × { $h }
 rq-too-small = Trop petit : ce format commence à { $w } × { $h }
 rq-too-large = Trop grand : un côté a au plus { $most } pixels
+rq-no-frames = La composition se termine avant ces images
 rq-stopped = Arrêté
 rq-frames = images { $from }–{ $to }
 rq-pause = Pause

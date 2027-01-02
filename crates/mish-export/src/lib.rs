@@ -17,7 +17,7 @@ use mish_core::{Comp, Id, Layer, Project};
 use mish_media::proto::{AudioCodec, VideoCodec};
 use mish_render::Engine;
 pub use report::{Broken, ExportError, Report, Unfit, Unread, Warning, Wrote};
-pub use run::export_all;
+pub use run::{export_all, number_at};
 pub use size::room_needed;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

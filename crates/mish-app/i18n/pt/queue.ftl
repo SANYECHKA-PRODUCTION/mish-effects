@@ -21,6 +21,7 @@ rq-missing = não é possível ler as gravações: { $files }
 rq-odd-sides = Os lados precisam ser pares, não { $w } × { $h }
 rq-too-small = Pequeno demais: este formato começa em { $w } × { $h }
 rq-too-large = Grande demais: um lado pode ter no máximo { $most } pixels
+rq-no-frames = A composição termina antes destes quadros
 rq-stopped = Parado
 rq-frames = quadros { $from }–{ $to }
 rq-pause = Pausar

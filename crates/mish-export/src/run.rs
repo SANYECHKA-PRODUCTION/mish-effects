@@ -18,18 +18,29 @@ use mish_render::{Engine, FootageMedia, Kept, RenderSettings};
 use std::collections::BTreeSet;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Mutex, PoisonError};
 use std::time::UNIX_EPOCH;
 
+/// Where the number of a frame goes in the name of a file, in bytes: the last row of `#` there. One
+/// in the name of a folder belongs to that name.
+pub fn number_at(out: &Path) -> Option<Range<usize>> {
+    let name = out.file_name()?.to_string_lossy();
+    let end = name.rfind('#')? + 1;
+    let start = name[..end].trim_end_matches('#').len();
+    Some(start..end)
+}
+
 /// `name_####.png` with the frame number in place of the `#`s, or `_00000` before the
 /// extension when there are none.
 fn numbered(out: &Path, frame: i64) -> PathBuf {
-    let s = out.to_string_lossy();
-    if let (Some(a), Some(b)) = (s.find('#'), s.rfind('#')) {
-        let width = b - a + 1;
-        return PathBuf::from(format!("{}{:0width$}{}", &s[..a], frame, &s[b + 1..]));
+    if let Some(at) = number_at(out) {
+        let name = out.file_name().unwrap_or_default().to_string_lossy();
+        let (before, after) = (&name[..at.start], &name[at.end..]);
+        let width = at.len();
+        return out.with_file_name(format!("{before}{frame:0width$}{after}"));
     }
     let stem = out
         .file_stem()
@@ -657,5 +668,13 @@ mod tests {
             numbered(Path::new("out/f.exr"), 12),
             PathBuf::from("out/f_00012.exr")
         );
+        // Folders keep their names, and of two rows in a name the last one is the number.
+        for (out, want) in [
+            ("a#b/f_###.png", "a#b/f_007.png"),
+            ("shots #1/frame.png", "shots #1/frame_00007.png"),
+            ("shot #2 ####.png", "shot #2 0007.png"),
+        ] {
+            assert_eq!(numbered(Path::new(out), 7), PathBuf::from(want));
+        }
     }
 }

@@ -157,6 +157,12 @@ impl MishApp {
 
     /// A different project: views, times and selections start over.
     pub(super) fn replace_session(&mut self, s: Session) {
+        if let Some(old) = &self.session {
+            self.queue.stay_with(old.doc.project(), old.path.as_deref());
+        }
+        if let Some(home) = &s.path {
+            self.queue.come_home(s.doc.project(), home);
+        }
         let p = s.doc.project();
         self.active_comp = p
             .comps()
@@ -320,6 +326,9 @@ impl MishApp {
                 .max(fr.time_to_frame(c.work_area[0]) + 1),
         ];
         self.queue.add(comp, item.name.clone(), out, range);
+        if let Some(new) = self.queue.items.last_mut() {
+            new.rate = Some(fr);
+        }
         if let Some(tab) = self.dock.find_tab(&crate::panels::Panel::RenderQueue) {
             let _ = self.dock.set_active_tab(tab);
         }

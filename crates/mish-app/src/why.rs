@@ -118,6 +118,7 @@ pub fn unfit(e: Unfit) -> String {
         Unfit::OddSides(w, h) => ("rq-odd-sides", w, h),
         Unfit::TooSmall(w, h) => ("rq-too-small", w, h),
         Unfit::TooLarge(most) => return trf("rq-too-large", &[("most", most.into())]),
+        Unfit::NoFrames => return tr("rq-no-frames").to_owned(),
     };
     trf(key, &[("w", w.into()), ("h", h.into())])
 }
