@@ -144,6 +144,7 @@ pub struct MishApp {
     /// Project revision the playback was last given.
     played_revision: u64,
     queue: Queue,
+    proxies: crate::proxies::Proxies,
     probe: crate::info::Probe,
     meter: crate::audio_panel::Meter,
     updates: Updates,
@@ -240,6 +241,8 @@ mod ops;
 mod panel_tests;
 #[cfg(test)]
 mod project_tests;
+#[cfg(test)]
+mod proxy_tests;
 #[cfg(test)]
 pub(crate) mod queue_tests;
 #[cfg(test)]
@@ -461,6 +464,7 @@ impl MishApp {
             playback: None,
             played_revision: 0,
             queue: Queue::new(cc.egui_ctx.clone()),
+            proxies: crate::proxies::Proxies::new(cc.egui_ctx.clone()),
             probe: Default::default(),
             meter: Default::default(),
             updates: Updates::new(cc.egui_ctx.clone()),
@@ -614,6 +618,7 @@ impl eframe::App for MishApp {
         );
         self.updates.poll();
         self.queue.poll();
+        self.poll_proxies();
         self.poll_trackers();
         self.follow_playback(&ctx);
         self.handle_drops(&ctx);
@@ -692,6 +697,7 @@ impl eframe::App for MishApp {
             generation: self.generation,
             project: &mut self.project,
             gone: &self.gone,
+            proxies: &self.proxies,
             requests: Vec::new(),
             playing: self.playback.is_some(),
             queue: &mut self.queue,

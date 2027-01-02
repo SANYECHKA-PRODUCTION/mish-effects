@@ -119,6 +119,7 @@ pub struct Panels<'a> {
     pub generation: u64,
     pub project: &'a mut ProjectState,
     pub gone: &'a crate::gone::Gone,
+    pub proxies: &'a crate::proxies::Proxies,
     /// What the panels ask of the window.
     pub requests: Vec<Request>,
     /// Playback is running.
@@ -319,6 +320,7 @@ impl TabViewer for Panels<'_> {
                     edits: &mut self.pending,
                     keymap: self.keymap,
                     gone: self.gone,
+                    proxies: self.proxies,
                 };
                 project_panel::show(ui, self.project, &mut cx);
             }

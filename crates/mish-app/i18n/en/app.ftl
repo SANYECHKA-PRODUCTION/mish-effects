@@ -165,6 +165,12 @@ status-collect-missing = { $n ->
        *[other] { $n } files were not found
     }
 status-collect-stopped = Copying stopped, the new folder is removed
+status-proxy = Making proxies: { $percent } %
+status-proxy-more = waiting: { $n }
+status-proxy-made = { $name } is shown from its proxy now. Renders are made from the file itself
+status-proxy-lost = Frames that could not be read: { $n }
+status-proxy-stopped = No more proxies are made, the unfinished one is removed
+status-proxy-failed = The proxy of { $name } could not be made: { $why }
 status-collect-failed = The project was not collected: { $why }
 
 # Why something did not work: put after a colon, so without a capital and a full stop.

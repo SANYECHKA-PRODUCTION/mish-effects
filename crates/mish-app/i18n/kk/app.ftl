@@ -134,6 +134,12 @@ status-collecting = Файлдар көшірілуде: { $percent } %
 status-collected = { $n } файл көшірілді, { $size }: { $path }
 status-collect-missing = { $n } файл табылмады
 status-collect-stopped = Көшіру тоқтатылды, жаңа қалта жойылды
+status-proxy = Прокси жасалуда: { $percent } %
+status-proxy-more = кезекте: { $n }
+status-proxy-made = { $name } енді проксиден көрсетіледі. Рендер файлдың өзінен жасалады
+status-proxy-lost = Оқылмаған кадрлар: { $n }
+status-proxy-stopped = Прокси жасау тоқтатылды, аяқталмағаны жойылды
+status-proxy-failed = { $name } үшін прокси жасалмады: { $why }
 status-collect-failed = Жоба жиналмады: { $why }
 
 # Why something did not work: put after a colon, so without a capital and a full stop.

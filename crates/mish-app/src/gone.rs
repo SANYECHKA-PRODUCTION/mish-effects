@@ -143,6 +143,17 @@ impl Gone {
         self.lost.files.contains(shown.unwrap_or(&f.path))
     }
 
+    /// A file of the project is not there.
+    pub fn is_lost(&self, file: &str) -> bool {
+        self.lost.files.contains(file)
+    }
+
+    /// There is nothing to render this footage from: a render takes the file itself, and the
+    /// proxy only in its place.
+    pub fn leaves_hole(&self, f: &Footage) -> bool {
+        self.is_lost(&f.path) && (!f.use_proxy || self.is_gone(f))
+    }
+
     /// The fonts of the project that are not on this computer.
     pub fn fonts(&self) -> &BTreeSet<String> {
         &self.lost.fonts

@@ -2,6 +2,9 @@
 
 ## Next
 
+- The program makes proxies itself: Make Proxy in the menu of footage and under File writes a lighter copy of a film or a sequence in the background, in a folder "MISH Proxies" beside it, and shows the layers from it. Fields, transparency, uneven frames and light brighter than white are kept, and the sound stays that of the file.
+- Renders are made from the files themselves, also while proxies are shown. Only where a file is missing its proxy takes its place, and the queue says so before it starts and after.
+- What cannot be chosen now in a menu looks so: it had the colour of the rest.
 - PDF files and Illustrator files with a PDF in them come in as shapes that can be changed: the first page becomes a composition with its paths, fills, strokes, gradients, patterns, clips, masks, blending and pictures, and its layers keep their names. Text comes as outlines. What did not come over is in the list, and a damaged file or one behind a password is refused with the reason (ADR 063).
 - Footage needs less setting by hand. Colours that are premultiplied are recognised from the picture at import. Film in interlaced video of 29.97 frames is found and comes back as whole pictures at 23.976, from tapes of 24 frames too. What was found is said after the import and changed in Footage Settings (ADR 061).
 - Any layer of an OpenEXR file can be its picture, in every part of the file, depth, normals and other channels included: "Layer of the file" in Footage Settings. Files with their picture in a later part open.
