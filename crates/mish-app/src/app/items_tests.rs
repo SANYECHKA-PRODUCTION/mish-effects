@@ -459,7 +459,9 @@ fn a_dropped_svg_file_is_a_composition_with_shapes() {
 
     // What the project does not take is not said to be there.
     let now = tree(&h);
-    let (name, mut bad) = crate::drawings::read(&logo, &crate::drawings::names()).expect("reads");
+    let names = crate::drawings::names();
+    let read = crate::drawings::read(&logo, names, &Default::default());
+    let (name, mut bad) = read.expect("reads");
     bad.layers[0].name = "two\nlines".into();
     h.state_mut().add_imported(crate::files::Batch {
         replace: None,

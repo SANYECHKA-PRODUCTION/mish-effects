@@ -111,6 +111,20 @@ fn atomic_save_leaves_no_temp_file() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The command line reads what the window wrote: it stopped at 256 MB.
+#[test]
+fn a_large_project_is_read() {
+    let dir = scratch("large");
+    let file = dir.join("map.mish");
+    let p = random_project(7, 40);
+    let mut bytes = save(&p, &file).expect("save");
+    // As long as one with a map in it, and quicker to go through.
+    bytes.resize((256 << 20) + 1, b' ');
+    std::fs::write(&file, bytes).expect("written");
+    assert_eq!(load(&file).expect("load"), p);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A rename asks nobody whether the file under that name may be written to.
 #[test]
 fn a_file_that_can_only_be_read_is_not_replaced() {

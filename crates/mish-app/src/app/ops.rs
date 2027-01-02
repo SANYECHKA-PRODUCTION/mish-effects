@@ -232,6 +232,9 @@ impl MishApp {
                 files::Done::Collected(r) => self.collected(r),
                 files::Done::Baked(b) => self.baked(*b),
                 files::Done::Told(t) => self.spaces_told(&t),
+                files::Done::Stopped(_) => {
+                    self.notice = Some(tr("status-import-stopped").to_owned());
+                }
                 files::Done::Crashed => self.notice = Some(tr("status-crashed").to_owned()),
                 files::Done::TooLate(n) => {
                     let n = i64::try_from(n).unwrap_or(i64::MAX);

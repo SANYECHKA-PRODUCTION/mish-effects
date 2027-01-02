@@ -277,6 +277,29 @@ fn files_read_for_a_project_that_is_gone_do_not_go_into_the_next() {
 }
 
 #[test]
+fn an_import_is_stopped_from_the_status_bar() {
+    let dir = scratch("stopped");
+    let (mut h, _, drawing) = two_projects(&dir);
+    // As many letters as there may be take many seconds.
+    let text = "a".repeat(mish_interop::svg::MAX_LETTERS);
+    let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg"><text>{text}</text></svg>"#);
+    std::fs::write(&drawing, svg).expect("written");
+    h.state_mut().import(vec![drawing]);
+    wait(&mut h, |a| a.jobs.is_reading());
+    h.get_by_label("Cancel").click();
+    h.run_steps(2);
+    let asked = Instant::now();
+    wait(&mut h, |a| !a.jobs.busy());
+    assert!(asked.elapsed() < Duration::from_secs(2));
+    assert_eq!(comps(&h), ["Monday"]);
+    assert!(!h.state().is_dirty());
+    let said = h.state().notice.as_deref();
+    assert_eq!(said, Some("The import was stopped"));
+    assert!(h.query_by_label("Cancel").is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn a_question_about_files_is_answered_before_the_project_is_left() {
     let dir = scratch("asks");
     let (mut h, [_, tuesday], _) = two_projects(&dir);

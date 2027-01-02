@@ -5,9 +5,12 @@ use crate::dialogs::{self, Outcome};
 use crate::i18n::{tr, trf};
 use crate::{why::why, widgets};
 use egui::{Color32, RichText};
+use mish_core::Project;
 use mish_core::project::MAX_COMP_SIDE;
+use mish_interop::Stop;
 use mish_interop::svg::{self, Drawing, LeftOut, Names, What};
 pub use mish_interop::{KINDS, is_drawing};
+use mish_project::Room;
 use std::io::Read;
 use std::path::Path;
 
@@ -30,8 +33,9 @@ pub fn names() -> Names<'static> {
     }
 }
 
-/// Read a drawing. Gives the name of its composition as well: that of the file.
-pub fn read(file: &Path, names: &Names<'_>) -> Result<(String, Drawing), String> {
+/// Read a drawing, unless it is stopped. Gives the name of its composition as well: that of the
+/// file.
+pub fn read(file: &Path, names: Names<'static>, stop: &Stop) -> Result<(String, Drawing), String> {
     let name = file
         .file_stem()
         .map(|n| n.to_string_lossy().into_owned())
@@ -41,12 +45,16 @@ pub fn read(file: &Path, names: &Names<'_>) -> Result<(String, Drawing), String>
     std::fs::File::open(file)
         .and_then(|f| f.take(svg::MAX_BYTES as u64 + 1).read_to_end(&mut data))
         .map_err(|e| why(&e))?;
-    let names = Names {
-        layer: &name,
-        ..*names
-    };
-    let drawing = mish_interop::read(&data, &names).map_err(|e| why(&e))?;
+    let drawing = mish_interop::read_until(data, &name, names, stop).map_err(|e| why(&e))?;
     Ok((name, drawing))
+}
+
+/// Takes the room that a drawing needs in a project, or says that there is too little.
+pub fn fit(d: &Drawing, room: &mut Room) -> Result<(), String> {
+    let none = vec![None; d.pictures.len()];
+    let like = dialogs::default_comp();
+    let parts = d.commands(Project::new().peek_id(), "", None, &like, &none);
+    room.take(&parts).map_err(|e| why(&e))
 }
 
 /// Why a file is not read, in the language of the window.
@@ -64,6 +72,9 @@ pub fn refusal(e: &svg::Error) -> String {
         svg::Error::Locked => tr("why-drawing-locked").to_owned(),
         svg::Error::PostScript => tr("why-drawing-postscript").to_owned(),
         svg::Error::TooLong => tr("why-drawing-slow").to_owned(),
+        svg::Error::TooManyLetters => limit("why-drawing-letters", svg::MAX_LETTERS),
+        svg::Error::TooMuchStyle => tr("why-drawing-style").to_owned(),
+        svg::Error::Stopped => tr("status-import-stopped").to_owned(),
     }
 }
 
@@ -206,13 +217,39 @@ mod tests {
         let file = dir.join("Logo.AI");
         std::fs::write(&file, page).expect("writes");
         assert!(is_drawing(&file));
-        let (name, d) = read(&file, &names()).expect("reads");
+        let now = || read(&file, names(), &Stop::default());
+        let (name, d) = now().expect("reads");
         assert_eq!((name.as_str(), d.size), ("Logo", [160.0, 200.0]));
         assert_eq!(d.left_out.len(), 1);
         assert_eq!(said(d.left_out[0].what), tr("drawing-left-pages"));
         std::fs::write(&file, b"%!PS-Adobe-3.0").expect("writes");
-        let why = read(&file, &names()).expect_err("no page in it");
+        let why = now().expect_err("no page in it");
         assert_eq!(why, tr("why-drawing-postscript"));
+        // Small, and more than can be read in a moment.
+        let svg =
+            |inside: &str| format!(r#"<svg xmlns="http://www.w3.org/2000/svg">{inside}</svg>"#);
+        let text = svg(&format!("<text>{}</text>", "a".repeat(1_000_000)));
+        std::fs::write(&file, text).expect("writes");
+        let most = [("n", (svg::MAX_LETTERS as i64).into())];
+        assert_eq!(now(), Err(trf("why-drawing-letters", &most)));
+        let rules = ".a{fill:red}".repeat(200_000);
+        std::fs::write(&file, svg(&format!("<style>{rules}</style>"))).expect("writes");
+        assert_eq!(now(), Err(tr("why-drawing-style").to_owned()));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// What would make the project too large to be opened again is refused before it comes in.
+    #[test]
+    fn a_drawing_has_to_fit_into_the_project() {
+        let d = mish_interop::read(
+            br#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9">
+            <rect width="5" height="5"/></svg>"#,
+            &names(),
+        )
+        .expect("reads");
+        let mut room = Room::beside(&Project::new());
+        assert_eq!(fit(&d, &mut room), Ok(()));
+        let why = trf("why-drawing-no-room", &[("n", 1.into())]);
+        assert_eq!(fit(&d, &mut Room(1000)), Err(why));
     }
 }

@@ -19,7 +19,7 @@ pub mod relink;
 pub mod store;
 
 use mish_core::project::{Comp, CompSettings, Item, ItemKind};
-use mish_core::{CmdError, FrameRate, Id, Project, Time};
+use mish_core::{CmdError, Command, FrameRate, Id, Project, Time};
 use serde::{Deserialize, Serialize};
 use std::fs::Permissions;
 use std::io::Write;
@@ -40,14 +40,19 @@ use std::path::{Path, PathBuf};
 /// Schemas 1 to 22 read as 23 with defaults.
 pub const SCHEMA_VERSION: u32 = 23;
 
-/// Refuse project files larger than this before parsing them.
-pub const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
+/// Projects are read and written up to this size, by the window and the command line alike: what
+/// was saved can be opened again, and a file made to fill the memory is not read.
+pub const MAX_PROJECT_BYTES: u64 = 4 << 30;
+
+/// An import that would make a project larger than this is refused, see [`Room`]. It is well
+/// below [`MAX_PROJECT_BYTES`], for the work with what came in makes a project grow, too.
+pub const MAX_BYTES_AFTER_IMPORT: u64 = 1 << 30;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
     #[error("cannot read project file: {0}")]
     Io(#[from] std::io::Error),
-    #[error("project file is {0} bytes, the limit is {MAX_FILE_BYTES}")]
+    #[error("project file is {0} bytes, the limit is {MAX_PROJECT_BYTES}")]
     TooLarge(u64),
     #[error("project file is not valid: {0}")]
     Parse(#[from] serde_json::Error),
@@ -67,13 +72,71 @@ pub enum SaveError {
     Encode(#[from] serde_json::Error),
     #[error("the project file can only be read")]
     ReadOnly,
+    #[error("the project is {0} bytes, and above {MAX_PROJECT_BYTES} it cannot be read again")]
+    TooLarge(u64),
 }
+
+/// Why something is not imported.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("with it the project would be larger than {} GB", MAX_BYTES_AFTER_IMPORT >> 30)]
+pub struct NoRoom;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FileV2 {
     schema: u32,
     project: Project,
+}
+
+/// Counts what is written to it.
+struct Counted(u64);
+
+impl Write for Counted {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0 += bytes.len() as u64;
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// How long the file of a project is, whose media lie elsewhere. One that cannot be written has
+/// no end.
+fn size(project: &Project) -> u64 {
+    let file = FileV2 {
+        schema: SCHEMA_VERSION,
+        project: project.clone(),
+    };
+    let mut size = Counted(0);
+    match serde_json::to_writer_pretty(&mut size, &file) {
+        Ok(()) => size.0 + 1,
+        Err(_) => u64::MAX,
+    }
+}
+
+/// How much may still be imported into a project, in bytes of its file.
+#[derive(Debug)]
+pub struct Room(pub u64);
+
+impl Room {
+    /// What `project` leaves. All of it is gone through: not for the thread of a window.
+    pub fn beside(project: &Project) -> Room {
+        Room(MAX_BYTES_AFTER_IMPORT.saturating_sub(size(project)))
+    }
+
+    /// Takes the room that `parts` need, which fit into a new project. If there is less, none
+    /// is taken.
+    pub fn take(&mut self, parts: &[Command]) -> Result<(), NoRoom> {
+        let mut alone = Project::new();
+        for c in parts {
+            // What a project does not take is said when it is put into the real one.
+            let _ = c.apply(&mut alone);
+        }
+        self.0 = self.0.checked_sub(size(&alone)).ok_or(NoRoom)?;
+        Ok(())
+    }
 }
 
 /// Encode a project. Media paths become relative to `base_dir` where possible.
@@ -84,6 +147,9 @@ pub fn to_bytes(project: &Project, base_dir: &Path) -> Result<Vec<u8>, SaveError
     };
     let mut out = serde_json::to_vec_pretty(&file)?;
     out.push(b'\n');
+    if out.len() as u64 > MAX_PROJECT_BYTES {
+        return Err(SaveError::TooLarge(out.len() as u64));
+    }
     Ok(out)
 }
 
@@ -109,11 +175,16 @@ pub fn from_bytes(bytes: &[u8], base_dir: &Path) -> Result<Project, LoadError> {
 
 /// Load a project file.
 pub fn load(path: &Path) -> Result<Project, LoadError> {
+    from_bytes(&read(path)?, &base_dir(path))
+}
+
+/// The bytes of a project file, unless there are too many.
+pub fn read(path: &Path) -> Result<Vec<u8>, LoadError> {
     let len = std::fs::metadata(path)?.len();
-    if len > MAX_FILE_BYTES {
+    if len > MAX_PROJECT_BYTES {
         return Err(LoadError::TooLarge(len));
     }
-    from_bytes(&std::fs::read(path)?, &base_dir(path))
+    Ok(std::fs::read(path)?)
 }
 
 /// The directory relative media paths are stored against.
@@ -269,4 +340,38 @@ fn migrate_v0(v0: FileV0) -> Project {
         );
     }
     p
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folders(names: &[&str]) -> Vec<Command> {
+        let first = Project::new().peek_id().0;
+        let one = |(i, name): (usize, &&str)| Command::AddFolder {
+            id: Id(first + i as u64),
+            name: (*name).to_owned(),
+            parent: None,
+        };
+        names.iter().enumerate().map(one).collect()
+    }
+
+    #[test]
+    fn there_is_room_for_so_much_and_no_more() {
+        let parts = folders(&["a", "b"]);
+        let mut whole = Project::new();
+        for c in &parts {
+            c.apply(&mut whole).expect("a folder");
+        }
+        let size = MAX_BYTES_AFTER_IMPORT - Room::beside(&whole).0;
+        let written = to_bytes(&whole, Path::new("/")).expect("written");
+        assert_eq!(size, written.len() as u64);
+
+        let mut room = Room(2 * size + 10);
+        room.take(&parts).expect("once");
+        room.take(&parts).expect("twice");
+        assert_eq!(room.0, 10);
+        assert_eq!(room.take(&parts), Err(NoRoom));
+        assert_eq!(room.0, 10, "none is taken");
+    }
 }

@@ -43,7 +43,7 @@ fn said(d: &Drawing) -> Vec<(What, usize)> {
 
 /// The page as it is written down.
 fn written_down(data: Vec<u8>) -> String {
-    let page = written(data, Instant::now() + TIME);
+    let page = written(data, Instant::now() + TIME, Stop::default());
     page.unwrap_or_else(|e| panic!("{e}")).svg
 }
 
@@ -284,6 +284,7 @@ fn what_draws_itself_ends() {
             &[&form, &tile, "<</SMask<</S/Alpha/G 5 0 R>>>>"],
         ),
         Instant::now() + TIME,
+        Stop::default(),
     );
     assert!(all.is_ok() && started.elapsed() < Duration::from_secs(20));
 }

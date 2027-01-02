@@ -2,7 +2,8 @@
 //! What a page draws, written down one thing after another.
 
 use super::tree::{Kind, Tree, data, upright};
-use super::{Left, Stop, note};
+use super::{GivenUp, Left, note};
+use crate::Stop;
 use crate::svg::{Error, MAX_BYTES, MAX_SHAPES, What};
 use hayro_interpret::font::{Glyph, GlyphRun};
 use hayro_interpret::hayro_cmap::BfString;
@@ -87,6 +88,7 @@ pub struct Page {
     pub(super) left: Left,
     pending: Option<Figure>,
     until: Instant,
+    stop: Stop,
     written: usize,
     drawn: usize,
     last: usize,
@@ -172,7 +174,7 @@ fn even(by: Affine) -> Option<f64> {
 }
 
 impl Page {
-    pub fn new(canvas: Rect, until: Instant) -> Page {
+    pub fn new(canvas: Rect, until: Instant, stop: Stop) -> Page {
         Page {
             ink: Ink::Own,
             tree: Tree::new(canvas),
@@ -186,6 +188,7 @@ impl Page {
             left: BTreeMap::new(),
             pending: None,
             until,
+            stop,
             written: 0,
             drawn: 0,
             last: 0,
@@ -217,7 +220,9 @@ impl Page {
     /// it goes on with a page to its end.
     fn go_on(&mut self) {
         self.drawn += 1;
-        let why = if Instant::now() > self.until {
+        let why = if self.stop.is_asked() {
+            Error::Stopped
+        } else if Instant::now() > self.until {
             Error::TooLong
         } else if self.drawn > 4 * MAX_SHAPES {
             Error::TooManyShapes
@@ -229,7 +234,7 @@ impl Page {
             return;
         };
         // Not a fault, so it is not reported as one.
-        std::panic::resume_unwind(Box::new(Stop(why)));
+        std::panic::resume_unwind(Box::new(GivenUp(why)));
     }
 
     pub(super) fn define(&mut self, text: &str) {

@@ -18,6 +18,8 @@ fn card(adapter: &str) -> &str {
 const TEXT: f32 = 150.0;
 /// Room for how far the copying of files is, and the link that stops it.
 const COPYING: f32 = 220.0;
+/// Room for that link alone, in any language.
+const STOPPING: f32 = 90.0;
 
 /// A text in the room there is, without the `later` points for what comes after it. One that
 /// is too long ends with "…", and the pointer over it shows it whole.
@@ -75,7 +77,7 @@ impl MishApp {
         for there in [
             self.media_problem.is_some(),
             self.notice.is_some() || said,
-            self.jobs.collecting().is_some(),
+            self.jobs.collecting().is_some() || self.jobs.is_reading(),
         ] {
             others += if there { COPYING } else { 0.0 };
         }
@@ -90,14 +92,18 @@ impl MishApp {
     }
 
     /// What draws, what is wrong, and what was done last, from the left.
-    fn messages(&self, ui: &mut Ui) {
+    fn messages(&mut self, ui: &mut Ui) {
         let p = self.theme().palette();
         let status = self
             .notice
             .as_deref()
             .or(self.session.as_ref().map(|s| s.status.as_str()))
             .filter(|s| !s.is_empty());
-        let copying = self.jobs.collecting().map_or(0.0, |_| COPYING);
+        let copying = match self.jobs.collecting() {
+            Some(_) => COPYING,
+            None if self.jobs.is_reading() => STOPPING,
+            None => 0.0,
+        };
         let after_media = copying + status.map_or(0.0, |_| TEXT);
         let after_card = after_media + self.media_problem.as_ref().map_or(0.0, |_| TEXT);
         let software = self.adapter.is_empty() || self.adapter.starts_with('!');
@@ -126,7 +132,7 @@ impl MishApp {
             ui.add_space(8.0);
             text(ui, said, p.text, copying);
         }
-        self.collecting(ui);
+        self.stoppable(ui);
     }
 }
 

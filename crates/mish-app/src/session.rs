@@ -460,7 +460,7 @@ impl Drop for Session {
 
 /// Read a project file; relative paths in it start from the folder of `original`.
 fn load(file: &Path, original: &Path) -> Result<(mish_core::Project, Vec<u8>), OpenError> {
-    let bytes = std::fs::read(file).map_err(|e| unread(file, &e))?;
+    let bytes = mish_project::read(file).map_err(|e| unread(file, &e))?;
     let project = mish_project::from_bytes(&bytes, &mish_project::base_dir(original))
         .map_err(|e| unread(file, &e))?;
     Ok((project, bytes))
@@ -578,6 +578,25 @@ mod tests {
         assert_eq!(std::fs::read(&file).expect("there"), written);
         // Windows deletes no file that is read-only.
         let _ = std::fs::set_permissions(&file, before);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // Windows would keep room on the disk for all of it.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_larger_than_a_project_can_be_is_not_read() {
+        let dir = scratch("too-large");
+        let file = dir.join("large.mish");
+        // It has that size, and next to nothing of it is on the disk.
+        let f = std::fs::File::create(&file).expect("made");
+        f.set_len(mish_project::MAX_PROJECT_BYTES + 1).expect("set");
+        drop(f);
+        for open in [Session::open, Session::open_saved] {
+            let Err(OpenError::Failed(e)) = open(&file, &Access::default()) else {
+                panic!("it is too large");
+            };
+            assert_eq!(e.why, tr("why-too-large"));
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 

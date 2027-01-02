@@ -13,7 +13,7 @@
 
 use crate::store::History;
 use crate::{
-    LoadError, base_dir, from_bytes, mode_to_keep, to_bytes, write_atomic, write_with_mode,
+    LoadError, base_dir, from_bytes, mode_to_keep, read, to_bytes, write_atomic, write_with_mode,
 };
 use mish_core::{Doc, Event, Project};
 use serde::{Deserialize, Serialize};
@@ -449,9 +449,9 @@ pub fn recover(
         }
         Project::new()
     } else {
-        let bytes = match std::fs::read(project_file) {
+        let bytes = match read(project_file) {
             Ok(b) => b,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(LoadError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(e.into()),
         };
         if hash(&bytes) != header.base {

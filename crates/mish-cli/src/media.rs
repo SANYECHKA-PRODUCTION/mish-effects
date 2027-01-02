@@ -67,22 +67,6 @@ pub fn import_drawing(
     };
     let mut drawing =
         mish_interop::read(&data, &names).map_err(|e| format!("{}: {e}", file.display()))?;
-    let managed = project.settings.working_space.is_some();
-    let mut pictures = Vec::new();
-    for (i, saved) in drawing.save_pictures(file).into_iter().enumerate() {
-        let read = saved.map_err(|e| e.to_string()).and_then(|path| {
-            let path = std::fs::canonicalize(path).map_err(|e| e.to_string())?;
-            let info = probe(&path, None)?;
-            let path = path.to_string_lossy();
-            Ok(mish_media::source::footage_for(&path, None, &info, managed))
-        });
-        if let Err(why) = &read {
-            let name = drawing.pictures[i].name.clone();
-            eprintln!("{name}: {why}");
-            drawing.lost_picture(&name);
-        }
-        pictures.push(read.ok());
-    }
     let like = match like {
         Some(id) => project
             .comp(id)
@@ -100,6 +84,28 @@ pub fn import_drawing(
             motion_blur: mish_core::project::MotionBlur::default(),
         },
     };
+    // Before its pictures are written beside it.
+    let none = vec![None; drawing.pictures.len()];
+    let parts = drawing.commands(Project::new().peek_id(), &name, None, &like, &none);
+    mish_project::Room::beside(&project)
+        .take(&parts)
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    let managed = project.settings.working_space.is_some();
+    let mut pictures = Vec::new();
+    for (i, saved) in drawing.save_pictures(file).into_iter().enumerate() {
+        let read = saved.map_err(|e| e.to_string()).and_then(|path| {
+            let path = std::fs::canonicalize(path).map_err(|e| e.to_string())?;
+            let info = probe(&path, None)?;
+            let path = path.to_string_lossy();
+            Ok(mish_media::source::footage_for(&path, None, &info, managed))
+        });
+        if let Err(why) = &read {
+            let name = drawing.pictures[i].name.clone();
+            eprintln!("{name}: {why}");
+            drawing.lost_picture(&name);
+        }
+        pictures.push(read.ok());
+    }
     let mut doc = Doc::new(project);
     doc.apply(Command::Batch {
         label: "cmd-import".into(),

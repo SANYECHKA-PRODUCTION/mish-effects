@@ -102,6 +102,7 @@ status-import-too-late = { $n ->
         [one] Um arquivo não foi importado
        *[other] { $n } arquivos não foram importados
     }: outro projeto foi aberto antes
+status-import-stopped = Importação interrompida
 status-crashed = O trabalho terminou inesperadamente
 
 drop-hint = Solte para importar ou para abrir um projeto
@@ -175,6 +176,7 @@ why-file-read-only = o arquivo é somente leitura; “{ $where }” grava em out
 why-damaged = não é um projeto MISH ou está danificado ({ $detail })
 why-newer = foi salvo em uma versão mais recente do MISH Effects
 why-too-large = o arquivo é grande demais
+why-project-large = o projeto tem mais de { $n } GB e não poderia ser aberto de novo; exclua algo dele
 why-no-device = não há dispositivo de saída de som
 why-device-rate = o dispositivo de som funciona a { $rate } Hz, o que não é compatível
 why-helper-missing = falta a parte do programa que lê mídias; instale o programa novamente
@@ -194,6 +196,9 @@ why-drawing-pdf = este não é um arquivo PDF ou está danificado ({ $why })
 why-drawing-locked = o arquivo está bloqueado com uma senha
 why-drawing-postscript = o arquivo não contém um PDF; salve-o de novo com conteúdo PDF
 why-drawing-slow = a leitura da página demora demais
+why-drawing-letters = o desenho tem mais de { $n } letras
+why-drawing-style = as folhas de estilo do arquivo são longas demais
+why-drawing-no-room = com ele, o projeto passaria de { $n } GB
 why-picture-too-large = { $w } × { $h } é mais do que a placa de vídeo consegue desenhar
 why-too-deep = as composições estão aninhadas a uma profundidade grande demais
 why-too-many-layers = há camadas demais no quadro

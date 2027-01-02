@@ -2,7 +2,7 @@
 //! Groups of an SVG file, and what is done to one as a whole.
 
 use super::draft::{Body, Carry, Draft, Part, Reader, Step};
-use super::{MAX_SHAPES, Picture, What, clean, even, paint};
+use super::{Picture, What, clean, even, paint};
 use mish_core::layer::BlendMode;
 use mish_vector::kurbo::{Affine, Rect};
 use std::sync::Arc;
@@ -25,8 +25,8 @@ impl Reader<'_> {
     /// nothing else.
     pub fn group(&mut self, g: &usvg::Group, carry: Carry, depth: usize, given: &str) -> Vec<Part> {
         let full = carry.by * paint::affine(g.transform());
-        // Pressed flat, it draws nothing. Nor is there any use in going on past the limit.
-        if !paint::turns_back(full) || self.shapes > MAX_SHAPES {
+        // Pressed flat, it draws nothing.
+        if !paint::turns_back(full) || self.is_over() {
             return Vec::new();
         }
         let at = name_of(g);
@@ -57,7 +57,7 @@ impl Reader<'_> {
         };
         let mut parts: Vec<Part> = Vec::new();
         for node in kids {
-            if self.shapes > MAX_SHAPES {
+            if self.is_over() {
                 break;
             }
             let more = match node {

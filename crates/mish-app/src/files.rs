@@ -12,17 +12,19 @@ use mish_core::frames::{frame_number, is_picture, sequence_frame_path};
 use mish_core::history::Gesture;
 use mish_core::project::{Footage, SoundTrack};
 use mish_core::{FrameRate, Id, Project};
+use mish_interop::Stop;
 use mish_interop::svg::Drawing;
 use mish_media::client::{MediaClient, OpenOptions};
 use mish_media::sequences::{self, Found};
+use mish_project::Room;
 use mish_project::collect::CollectReport;
 use mish_project::relink;
 use mish_project::store::Store;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Weak};
 
 /// File types that become footage, by extension.
 pub const MEDIA: &[&str] = &[
@@ -377,6 +379,8 @@ pub enum Done {
     Parts(String, Vec<SoundTrack>, Vec<String>),
     /// So many files were to be imported into a project that is not in the window any more.
     TooLate(usize),
+    /// The import of so many files was stopped, and nothing of it comes in.
+    Stopped(usize),
     /// A fault of the program, or of a library that reads files, ended the work.
     Crashed,
 }
@@ -387,6 +391,7 @@ impl Done {
         let files = match self {
             Done::Found(plan) => plan.entries.len() + plan.failed.len(),
             Done::Imported(batch) => batch.files.len(),
+            Done::Stopped(files) => files,
             _ => 0,
         };
         (files > 0).then_some(Done::TooLate(files))
@@ -451,6 +456,8 @@ pub struct Jobs {
     /// How much of what runs is for that one.
     here: usize,
     copying: Option<Arc<Copying>>,
+    /// What stops each import, for as long as it goes on.
+    reading: Vec<Weak<Stop>>,
 }
 
 /// Work that ended, and the project it was for, if it was for one.
@@ -470,6 +477,7 @@ impl Jobs {
             project: 0,
             here: 0,
             copying: None,
+            reading: Vec::new(),
         }
     }
 
@@ -487,6 +495,7 @@ impl Jobs {
     pub fn change_project(&mut self) {
         self.project += 1;
         self.here = 0;
+        self.stop_reading();
     }
 
     /// Start work that is for the window, whichever project it has in the end.
@@ -604,15 +613,24 @@ impl Jobs {
         self.copying.as_deref()
     }
 
-    /// Read media files for import. `managed`: the project manages colour, so files'
-    /// colour tags are used. `rate` is how fast sequences play.
-    pub fn import(&mut self, plan: Plan, managed: bool, rate: FrameRate) {
+    /// Read media files for import into `project`. `rate` is how fast sequences play.
+    pub fn import(&mut self, plan: Plan, project: Project, rate: FrameRate) {
         let names = drawings::names();
+        // Files' colour tags are used if the project manages colour.
+        let managed = project.settings.working_space.is_some();
+        let stop = Arc::new(Stop::default());
+        self.reading.retain(|r| r.strong_count() > 0);
+        self.reading.push(Arc::downgrade(&stop));
         self.spawn_here(move || {
             // Drawings are read here, without the helper that reads the others.
             let mut client = None;
+            let mut room = None;
             let mut files: Vec<Imported> = Vec::new();
+            let all = plan.entries.len() + plan.failed.len();
             for e in plan.entries {
+                if stop.is_asked() {
+                    break;
+                }
                 let (path, sequence) = match e.found {
                     Found::File(f) => (f, None),
                     Found::Sequence { first, range } => (first, Some((range, rate))),
@@ -626,9 +644,11 @@ impl Jobs {
                 } else if plan.replace.is_some() {
                     Err(tr("drawing-not-footage").to_owned())
                 } else {
-                    drawings::read(&path, &names).map(|(name, mut d)| {
+                    let room = room.get_or_insert_with(|| Room::beside(&project));
+                    drawings::read(&path, names, &stop).and_then(|(name, mut d)| {
+                        drawings::fit(&d, room)?;
                         let pictures = pictures(&mut client, &path, &mut d, managed);
-                        (name, Content::Drawing(d, pictures))
+                        Ok((name, Content::Drawing(d, pictures)))
                     })
                 };
                 files.push(Imported {
@@ -636,6 +656,10 @@ impl Jobs {
                     path,
                     result,
                 });
+            }
+            // All of it or nothing: half an import would have to be looked through.
+            if stop.is_asked() {
+                return Done::Stopped(all);
             }
             files.extend(plan.failed.into_iter().map(|(path, why)| Imported {
                 folder: None,
@@ -649,6 +673,18 @@ impl Jobs {
                 files,
             })
         });
+    }
+
+    /// Files are being read for an import.
+    pub fn is_reading(&self) -> bool {
+        self.reading.iter().any(|r| r.strong_count() > 0)
+    }
+
+    /// Nothing is to come of the imports that go on.
+    pub fn stop_reading(&mut self) {
+        for r in self.reading.drain(..).filter_map(|r| r.upgrade()) {
+            r.ask();
+        }
     }
 
     /// Ask a file for its sound tracks and layers. One that does not open says nothing.
@@ -809,6 +845,10 @@ mod tests {
         jobs.change_project();
         assert!(jobs.busy() && !jobs.busy_here());
         assert!(matches!(all(&mut jobs)[..], [Done::TooLate(1)]));
+        // An import is stopped when its project goes.
+        jobs.spawn_here(|| Done::Stopped(2));
+        jobs.change_project();
+        assert!(matches!(all(&mut jobs)[..], [Done::TooLate(2)]));
         // A project that is opened is for the window.
         jobs.spawn(|| Done::LeftBehind(Vec::new()));
         jobs.change_project();
