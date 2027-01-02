@@ -98,6 +98,11 @@ status-import-failed = { $n ->
         [one] Não foi possível importar um arquivo
        *[other] Não foi possível importar { $n } arquivos
     }: { $why }
+status-import-too-late = { $n ->
+        [one] Um arquivo não foi importado
+       *[other] { $n } arquivos não foram importados
+    }: outro projeto foi aberto antes
+status-crashed = O trabalho terminou inesperadamente
 
 drop-hint = Solte para importar ou para abrir um projeto
 

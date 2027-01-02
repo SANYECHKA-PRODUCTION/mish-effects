@@ -83,6 +83,8 @@ status-imported-film = フィールドからフィルムを検出し、プルダ
 status-imported-layers = ファイルに複数のレイヤーがあります。表示するものは「{ $where }」で選べます
 status-imported-multiplied = 色は透明度と乗算済みのようです。「{ $where }」で変更できます
 status-import-failed = { $n } 個のファイルを読み込めませんでした：{ $why }
+status-import-too-late = { $n } 個のファイルは読み込まれませんでした：先に別のプロジェクトが開かれました
+status-crashed = 処理が予期せず終了しました
 
 drop-hint = ドロップして読み込むか、プロジェクトを開きます
 

@@ -83,6 +83,8 @@ status-imported-film = फ़ील्ड में फ़िल्म मिल
 status-imported-layers = फ़ाइल में कई लेयर हैं; कौन सी दिखे, यह “{ $where }” में चुना जाता है
 status-imported-multiplied = लगता है रंग पारदर्शिता से पूर्वगुणित हैं; इसे “{ $where }” में बदला जा सकता है
 status-import-failed = { $n } फ़ाइलें आयात नहीं हो सकीं: { $why }
+status-import-too-late = { $n } फ़ाइलें आयात नहीं हुईं: उससे पहले दूसरा प्रोजेक्ट खुल गया
+status-crashed = काम अचानक रुक गया
 
 drop-hint = आयात करने या प्रोजेक्ट खोलने के लिए यहाँ छोड़ें
 

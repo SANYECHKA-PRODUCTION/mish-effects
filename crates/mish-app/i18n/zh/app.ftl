@@ -83,6 +83,8 @@ status-imported-film = 在场中发现了胶片并已去除下拉，可在“{ $
 status-imported-layers = 文件有多个图层，可在“{ $where }”中选择显示哪一个
 status-imported-multiplied = 颜色似乎已预乘透明度，可在“{ $where }”中更改
 status-import-failed = 无法导入 { $n } 个文件：{ $why }
+status-import-too-late = 有 { $n } 个文件未导入：在此之前打开了另一个项目
+status-crashed = 处理意外中断
 
 drop-hint = 拖放到此处以导入或打开项目
 

@@ -99,6 +99,11 @@ status-import-failed = { $n ->
         [one] One file
        *[other] { $n } files
     } could not be imported: { $why }
+status-import-too-late = { $n ->
+        [one] One file was
+       *[other] { $n } files were
+    } not imported: another project was opened first
+status-crashed = The work ended unexpectedly
 
 drop-hint = Drop to import, or to open a project
 

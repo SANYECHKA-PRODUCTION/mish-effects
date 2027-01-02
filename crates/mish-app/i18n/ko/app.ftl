@@ -83,6 +83,8 @@ status-imported-film = 필드에서 필름을 찾아 풀다운을 제거했습�
 status-imported-layers = 파일에 레이어가 여러 개입니다. 표시할 레이어는 ‘{ $where }’에서 고릅니다
 status-imported-multiplied = 색상에 투명도가 미리 곱해진 것 같습니다. ‘{ $where }’에서 바꿀 수 있습니다
 status-import-failed = 파일 { $n }개를 가져올 수 없음: { $why }
+status-import-too-late = 파일 { $n }개를 가져오지 않음: 그 전에 다른 프로젝트가 열렸습니다
+status-crashed = 작업이 예기치 않게 중단되었습니다
 
 drop-hint = 놓으면 가져오거나 프로젝트를 엽니다
 

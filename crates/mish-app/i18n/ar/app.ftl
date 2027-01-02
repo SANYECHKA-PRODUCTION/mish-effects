@@ -83,6 +83,8 @@ status-imported-film = عُثر على فيلم في الحقول وأزيل pul
 status-imported-layers = في الملف عدة طبقات، وتُحدَّد الطبقة الظاهرة في «{ $where }»
 status-imported-multiplied = يبدو أن الألوان مضروبة مسبقًا في الشفافية؛ يمكن تغيير ذلك في «{ $where }»
 status-import-failed = الملفات التي تعذّر استيرادها: { $n }. { $why }
+status-import-too-late = الملفات التي لم تُستورد: { $n }. فُتح مشروع آخر قبل ذلك
+status-crashed = توقف العمل بشكل غير متوقع
 
 drop-hint = أفلت للاستيراد أو لفتح مشروع
 
