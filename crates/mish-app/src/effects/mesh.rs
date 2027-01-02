@@ -19,6 +19,9 @@ use std::collections::BTreeSet;
 
 /// How near the pointer has to be, in points.
 const NEAR: f32 = 7.0;
+/// The same for a node and its handle when they lie close together, as they do in a small view: each
+/// has half of the way between them, but never less than this.
+const NEAREST: f32 = 3.0;
 /// Two handles lie on one line if they are off it by no more than this part of their length.
 const STRAIGHT: f64 = 1e-3;
 
@@ -288,8 +291,8 @@ pub fn show(ui: &mut Ui, h: &mut Handles<'_>, of: Shown) {
     let id = |n: usize, part: usize| {
         egui::Id::unique(("viewer_mesh", h.comp_id, of.layer, of.effect, n, part))
     };
-    let grip = |ui: &Ui, at: Pos2, id: egui::Id, label: &str, n: usize| {
-        let r = Rect::from_center_size(at, Vec2::splat(2.0 * NEAR));
+    let grip = |ui: &Ui, (at, reach): (Pos2, f32), id: egui::Id, label: &str, n: usize| {
+        let r = Rect::from_center_size(at, Vec2::splat(2.0 * reach));
         let resp = ui.interact(r, id, Sense::click_and_drag());
         resp.widget_info(|| {
             let args = [("n", (n as i64 + 1).into()), ("name", name.as_str().into())];
@@ -300,6 +303,7 @@ pub fn show(ui: &mut Ui, h: &mut Handles<'_>, of: Shown) {
 
     // The one patch of a mesh with a single cell shows all it has.
     let single = mesh.nodes.len() == 4;
+    let mut reach = vec![NEAR; mesh.nodes.len()];
     for (n, node) in mesh.nodes.iter().enumerate() {
         if !single && !st.chosen.contains(&n) {
             continue;
@@ -314,7 +318,9 @@ pub fn show(ui: &mut Ui, h: &mut Handles<'_>, of: Shown) {
             painter.line_segment([at, end], Stroke::new(1.0, ON_IMAGE.text));
             painter.circle_filled(end, 4.0, ON_IMAGE.base);
             painter.circle_filled(end, 3.0, LEMON);
-            let resp = grip(ui, end, id(n, part + 1), way.label(), n);
+            let half = ((end - at).length() / 2.0).clamp(NEAREST, NEAR);
+            reach[n] = reach[n].min(half);
+            let resp = grip(ui, (end, half), id(n, part + 1), way.label(), n);
             if resp.drag_started_by(egui::PointerButton::Primary) {
                 st.drag = begin(n, Some(way));
             }
@@ -335,7 +341,7 @@ pub fn show(ui: &mut Ui, h: &mut Handles<'_>, of: Shown) {
         painter.rect_filled(sq, CornerRadius::ZERO, fill);
         let inside = egui::StrokeKind::Inside;
         painter.rect_stroke(sq, CornerRadius::ZERO, Stroke::new(1.0, edge), inside);
-        let resp = grip(ui, at, id(n, 0), "a11y-mesh-node", n);
+        let resp = grip(ui, (at, reach[n]), id(n, 0), "a11y-mesh-node", n);
         let drags = resp.drag_started_by(egui::PointerButton::Primary);
         if (resp.clicked() || drags) && !(drags && on) {
             let adds = m.shift || m.command;
