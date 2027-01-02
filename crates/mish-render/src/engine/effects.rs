@@ -184,6 +184,10 @@ impl Engine {
                 made.push(Some((self.brushed(s, [w, h], shrink, run), shrink)));
                 continue;
             }
+            if p.paint {
+                made.push(Some((self.painted(step, source, from, format, run)?, 1)));
+                continue;
+            }
             if let (Some(_), Some(shape)) = (&p.inside, &step.inside) {
                 let (part, from) = self.filled(shape, size);
                 begins = from;

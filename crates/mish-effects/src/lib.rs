@@ -35,6 +35,7 @@ mod modes;
 mod motion;
 mod noise;
 mod outline;
+mod paint;
 #[cfg(any(test, feature = "probe"))]
 mod probe;
 mod shader;
@@ -57,6 +58,7 @@ pub use flow::{BETWEEN, NEXT};
 pub use key::{COLOURS, shows_colours};
 pub use live::{replace_shader, shader_text, shader_version};
 pub use modes::MODE_NAMES;
+pub use paint::Painted;
 #[cfg(any(test, feature = "probe"))]
 pub use probe::PROBE;
 pub use shader::{FxU, INPUTS, InputU, param_block, wgsl, wgsl_with};
@@ -146,6 +148,7 @@ pub static ALL: &[&Description] = &[
     &draw::LIGHTNING,
     &draw::MASK_STROKE,
     &written::NUMBERS,
+    &paint::PAINT,
     &marks::RINGS,
     &marks::RUNNING_LIGHTS,
     &marks::SCRIBBLE,
@@ -591,6 +594,9 @@ pub struct Pass {
     /// numbers, in red, or what [`Along`] says. An effect has one such pass at most, and which does not depend on the
     /// [`Picture`].
     pub sound: Option<Listen>,
+    /// Not the shader is run but the strokes of the effect are laid over its first input, as
+    /// [`Values::painted`] has them.
+    pub paint: bool,
     /// Not the shader is run but this is filled, and it reads nothing: the picture has in red how
     /// much of each pixel is inside. An effect has one such pass at most.
     pub inside: Option<Inside>,
@@ -609,6 +615,7 @@ impl Pass {
             brush: None,
             sound: None,
             inside: None,
+            paint: false,
         }
     }
 
@@ -618,6 +625,14 @@ impl Pass {
             inputs: Vec::new(),
             brush: Some(brush),
             ..Pass::new("brush")
+        }
+    }
+
+    /// A pass that paints.
+    pub fn painting() -> Pass {
+        Pass {
+            paint: true,
+            ..Pass::new("paint")
         }
     }
 

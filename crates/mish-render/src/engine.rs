@@ -14,6 +14,7 @@ pub(crate) mod effects;
 mod large;
 pub(crate) mod leaving;
 mod letters;
+mod paint;
 mod picture;
 mod stamps;
 
@@ -470,6 +471,7 @@ pub struct Engine {
     vector: drawing::VectorPipes,
     effects: effects::EffectPipes,
     brush: brush::BrushPipe,
+    paint: paint::PaintPipes,
     /// For frames on their way to a file.
     spare: Spare,
     /// For frames of footage on their way to the graphics card.
@@ -709,6 +711,7 @@ impl Engine {
         let vector = drawing::VectorPipes::new(&gpu.device);
         let effects = effects::EffectPipes::new(&gpu.device);
         let brush = brush::BrushPipe::new(&gpu.device);
+        let paint = paint::PaintPipes::new(&gpu.device);
         Engine {
             largest: crate::window::LARGEST,
             gpu,
@@ -718,6 +721,7 @@ impl Engine {
             vector,
             effects,
             brush,
+            paint,
             spare: Spare::default(),
             uploads: Spare::default(),
             planes: None,

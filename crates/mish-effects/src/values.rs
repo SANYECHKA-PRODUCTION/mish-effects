@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The values that the parameters of an effect have at one moment.
 
-use crate::{Area, Description, Param, ParamKind, Unit, curve};
+use crate::{Area, Description, Painted, Param, ParamKind, Unit, curve};
 use mish_core::value::Value;
 use mish_core::{Id, Time};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Colours are kept in what a half can hold, places in what an `f32` still counts by
 /// hundredths of a pixel.
@@ -75,6 +76,8 @@ pub struct Values {
     mask: Option<Id>,
     /// The masks whose lines are wanted, by where their places begin in `all`.
     lines: Vec<(usize, Id)>,
+    /// The strokes of an effect that paints, the lowest first.
+    painted: Arc<[Painted]>,
     /// A set of objects and those that are chosen in it.
     objects: Option<[String; 2]>,
     linear: bool,
@@ -198,6 +201,7 @@ impl Values {
             other,
             mask,
             lines,
+            painted: Arc::from([]),
             objects: chosen.map(|names| [set, names]),
             linear: false,
             scale: [1.0; 2],
@@ -257,6 +261,18 @@ impl Values {
         self
     }
 
+    /// Gives it what was painted, the lowest stroke first.
+    #[must_use]
+    pub fn with_paint(mut self, painted: impl IntoIterator<Item = Painted>) -> Values {
+        self.painted = painted.into_iter().collect();
+        self
+    }
+
+    /// The strokes of an effect that paints, the lowest first. They stay in pixels of the layer.
+    pub fn painted(&self) -> &[Painted] {
+        &self.painted
+    }
+
     /// The parameter whose places begin here in `all`.
     fn at_place(&self, first: usize) -> Option<&'static str> {
         let mut before = 0;
@@ -312,6 +328,17 @@ impl Values {
     pub fn turned(&self) -> [f64; 4] {
         let [a, b, _, d, e, _] = self.map;
         [a, b, d, e]
+    }
+
+    /// The box around an area of the layer in the picture.
+    pub(crate) fn around(&self, [x0, y0, x1, y1]: Area) -> Area {
+        let [a, b, c, d, e, f] = self.map;
+        let corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+        let [x, y] = [[a, b, c], [d, e, f]]
+            .map(|[p, q, r]| corners.map(|[x, y]| (p * x + q * y + r).clamp(-OUT, OUT)));
+        let least = |v: [f64; 4]| v.into_iter().fold(f64::INFINITY, f64::min);
+        let most = |v: [f64; 4]| v.into_iter().fold(f64::NEG_INFINITY, f64::max);
+        [least(x), least(y), most(x), most(y)]
     }
 
     /// The layer in the picture: its upper left corner, the way along its upper edge, and the
