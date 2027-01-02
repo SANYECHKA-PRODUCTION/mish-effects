@@ -45,6 +45,13 @@ a11y-vertex = Вершина { $n }: { $name }
 a11y-vertex-in = Входящая касательная вершины { $n }: { $name }
 a11y-vertex-soft = Растушёвка у вершины { $n }, { $name }
 a11y-vertex-out = Исходящая касательная вершины { $n }: { $name }
+a11y-mesh-node = Узел { $n }: { $name }
+a11y-mesh-left = Левая касательная узла { $n }: { $name }
+a11y-mesh-right = Правая касательная узла { $n }: { $name }
+a11y-mesh-up = Верхняя касательная узла { $n }: { $name }
+a11y-mesh-down = Нижняя касательная узла { $n }: { $name }
+mesh-across = ячеек в ширину
+mesh-down = ячеек в высоту
 
 tip-unsaved = Есть несохранённые изменения
 

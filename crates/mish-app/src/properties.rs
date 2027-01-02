@@ -130,6 +130,22 @@ fn with_component(v: &Value, i: usize, x: f64) -> Value {
     v
 }
 
+/// A mesh that has this many cells at all times, if it does not yet.
+fn with_cells(prop: &Property, [across, down]: [u32; 2]) -> Option<Property> {
+    let mut prop = prop.clone();
+    let mut any = false;
+    let values = prop.keys.iter_mut().map(|k| &mut k.value);
+    for v in values.chain([&mut prop.value]) {
+        if let Value::Mesh(m) = v
+            && (m.across, m.down) != (across, down)
+        {
+            *m = m.with_cells(across, down);
+            any = true;
+        }
+    }
+    any.then_some(prop)
+}
+
 /// The command that gives a property `value` at layer time `tau`.
 pub fn set_command(
     at: LayerRef,
@@ -138,6 +154,17 @@ pub fn set_command(
     tau: Time,
     value: Value,
 ) -> Command {
+    // A mesh with other cells: all its keys get as many, or there would be no way from one to the
+    // next.
+    if let Value::Mesh(new) = &value
+        && let Some(prop) = with_cells(prop, [new.across, new.down])
+    {
+        return Command::SetProperty {
+            at,
+            path: path.to_vec(),
+            prop,
+        };
+    }
     if !prop.is_animated() {
         return Command::SetValue {
             at,
@@ -249,7 +276,7 @@ fn editor(
 ) -> Option<(Value, Option<Gesture>)> {
     let own = crate::effects::param(key);
     let wheel = own.is_some_and(|p| p.param.kind == mish_effects::ParamKind::Wheel);
-    if (wheel || matches!(value, Value::Path(_) | Value::Text(_)))
+    if (wheel || matches!(value, Value::Path(_) | Value::Text(_) | Value::Mesh(_)))
         && let Some(p) = own
     {
         return crate::effects::special(ui, id, p, value, width);

@@ -65,6 +65,7 @@ cmd-duplicate = Duplizieren
 cmd-group-shapes = Formen gruppieren
 cmd-ungroup-shapes = Gruppierung aufheben
 cmd-mask-soft = Weichheit der Maske
+cmd-mesh = Gitter
 cmd-shapes-to-paths = In Pfade umwandeln
 cmd-text-to-shapes = Formen aus Text erstellen
 cmd-round-paths = Kurve aus Punkten

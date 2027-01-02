@@ -230,6 +230,8 @@ mod items_tests;
 mod layout_tests;
 mod menus;
 #[cfg(test)]
+mod mesh_tests;
+#[cfg(test)]
 mod mouse_tests;
 #[cfg(test)]
 mod movable_tests;

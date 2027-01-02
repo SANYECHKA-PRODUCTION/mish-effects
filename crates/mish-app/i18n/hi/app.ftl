@@ -44,6 +44,13 @@ a11y-vertex = { $name } का शीर्ष { $n }
 a11y-vertex-in = { $name } के शीर्ष { $n } की आने वाली स्पर्शरेखा
 a11y-vertex-soft = { $name } के शीर्ष { $n } की कोमलता
 a11y-vertex-out = { $name } के शीर्ष { $n } की जाने वाली स्पर्शरेखा
+a11y-mesh-node = { $name } का नोड { $n }
+a11y-mesh-left = { $name } के नोड { $n } का बायाँ हैंडल
+a11y-mesh-right = { $name } के नोड { $n } का दायाँ हैंडल
+a11y-mesh-up = { $name } के नोड { $n } का ऊपरी हैंडल
+a11y-mesh-down = { $name } के नोड { $n } का निचला हैंडल
+mesh-across = चौड़ाई में खाने
+mesh-down = ऊँचाई में खाने
 
 tip-unsaved = बिना सहेजे बदलाव
 

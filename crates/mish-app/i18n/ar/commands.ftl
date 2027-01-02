@@ -65,6 +65,7 @@ cmd-duplicate = تكرار
 cmd-group-shapes = تجميع الأشكال
 cmd-ungroup-shapes = فك تجميع الأشكال
 cmd-mask-soft = نعومة القناع
+cmd-mesh = الشبكة
 cmd-shapes-to-paths = تحويل إلى مسارات
 cmd-text-to-shapes = أشكال من النص
 cmd-round-paths = منحنى بالنقاط

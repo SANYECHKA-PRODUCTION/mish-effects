@@ -614,6 +614,25 @@ In projects: `bend`.
 | Lean to the Side | `horizontal` | -100 to 100 % | 0 % |
 | Lean Back | `vertical` | -100 to 100 % | 0 % |
 
+### Bezier Warp (Искажение Безье)
+
+In projects: `bezier_warp`.
+
+| Parameter | In projects | Values | Default |
+|---|---|---|---|
+| Upper Left | `upper_left` | a point | 0 %, 0 % of the layer |
+| Upper Edge: Left | `upper_edge_left` | a point | 33.3 %, 0 % of the layer |
+| Upper Edge: Right | `upper_edge_right` | a point | 66.7 %, 0 % of the layer |
+| Upper Right | `upper_right` | a point | 100 %, 0 % of the layer |
+| Right Edge: Upper | `right_edge_upper` | a point | 100 %, 33.3 % of the layer |
+| Right Edge: Lower | `right_edge_lower` | a point | 100 %, 66.7 % of the layer |
+| Lower Right | `lower_right` | a point | 100 %, 100 % of the layer |
+| Lower Edge: Right | `lower_edge_right` | a point | 66.7 %, 100 % of the layer |
+| Lower Edge: Left | `lower_edge_left` | a point | 33.3 %, 100 % of the layer |
+| Lower Left | `lower_left` | a point | 0 %, 100 % of the layer |
+| Left Edge: Lower | `left_edge_lower` | a point | 0 %, 66.7 % of the layer |
+| Left Edge: Upper | `left_edge_upper` | a point | 0 %, 33.3 % of the layer |
+
 ### Bulge (Выпуклость)
 
 In projects: `bulge`.
@@ -686,6 +705,14 @@ In projects: `magnify`.
 | Feather | `feather` | 0 to 10000 px | 0 px |
 | Opacity | `opacity` | 0 to 100 % | 100 % |
 | Blending Mode | `blend` | Normal, Darken, Multiply, Color Burn, Linear Burn, Darker Color, Add, Lighten, Screen, Color Dodge, Lighter Color, Overlay, Soft Light, Hard Light, Linear Light, Vivid Light, Pin Light, Hard Mix, Difference, Exclusion, Subtract, Divide, Hue, Saturation, Color, Luminosity | Normal |
+
+### Mesh Warp (Искажение сеткой)
+
+In projects: `mesh_warp`.
+
+| Parameter | In projects | Values | Default |
+|---|---|---|---|
+| Mesh | `mesh` | a mesh over the layer | 4 by 4 even cells |
 
 ### Mirror (Зеркало)
 

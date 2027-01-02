@@ -44,6 +44,13 @@ a11y-vertex = Scheitelpunkt { $n } von { $name }
 a11y-vertex-in = Eingehende Tangente am Scheitelpunkt { $n } von { $name }
 a11y-vertex-soft = Weichheit am Scheitelpunkt { $n } von { $name }
 a11y-vertex-out = Ausgehende Tangente am Scheitelpunkt { $n } von { $name }
+a11y-mesh-node = Knoten { $n } von { $name }
+a11y-mesh-left = Linker Griff am Knoten { $n } von { $name }
+a11y-mesh-right = Rechter Griff am Knoten { $n } von { $name }
+a11y-mesh-up = Oberer Griff am Knoten { $n } von { $name }
+a11y-mesh-down = Unterer Griff am Knoten { $n } von { $name }
+mesh-across = Zellen in der Breite
+mesh-down = Zellen in der Höhe
 
 tip-unsaved = Nicht gespeicherte Änderungen
 

@@ -44,6 +44,13 @@ a11y-vertex = { $name }, { $n }-төбе
 a11y-vertex-in = { $name }, { $n }-төбенің кіріс жанамасы
 a11y-vertex-soft = { $name }, { $n }-төбенің жұмсақтығы
 a11y-vertex-out = { $name }, { $n }-төбенің шығыс жанамасы
+a11y-mesh-node = { $name }, { $n }-түйін
+a11y-mesh-left = { $name }, { $n }-түйіннің сол жанамасы
+a11y-mesh-right = { $name }, { $n }-түйіннің оң жанамасы
+a11y-mesh-up = { $name }, { $n }-түйіннің жоғарғы жанамасы
+a11y-mesh-down = { $name }, { $n }-түйіннің төменгі жанамасы
+mesh-across = ені бойынша ұяшықтар
+mesh-down = биіктігі бойынша ұяшықтар
 
 tip-unsaved = Сақталмаған өзгерістер
 

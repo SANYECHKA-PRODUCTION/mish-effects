@@ -6,6 +6,7 @@
 pub mod browser;
 pub mod controls;
 mod curve;
+pub mod mesh;
 pub mod table;
 mod wheel;
 
@@ -191,6 +192,10 @@ pub fn special(
             let (v, g) = wheel::button(ui, id, tr(p.key), *now, width)?;
             Some((Value::Vec2(v), Some(g)))
         }
+        (ParamKind::Mesh { .. }, Value::Mesh(now)) => {
+            let v = mesh::cells(ui, id, tr(p.key), now, width)?;
+            Some((Value::Mesh(v), None))
+        }
         (ParamKind::File, Value::Text(now)) => {
             let v = table::button(ui, tr(p.key), now, width)?;
             Some((Value::Text(v), None))
@@ -226,6 +231,9 @@ fn defaults(d: &Description, [l, t, r, b]: [f64; 4]) -> Vec<(&'static str, Prope
         {
             let [x, y] = *at;
             *at = [x + l, y + t];
+        }
+        if let Value::Mesh(m) = &mut prop.value {
+            *m = m.mapped([1.0, 0.0, l, 0.0, 1.0, t]);
         }
         Some((p.id, prop))
     };

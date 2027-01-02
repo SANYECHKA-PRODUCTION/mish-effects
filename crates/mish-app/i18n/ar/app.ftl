@@ -44,6 +44,13 @@ a11y-vertex = الرأس { $n } في { $name }
 a11y-vertex-in = مماس الدخول للرأس { $n } في { $name }
 a11y-vertex-soft = نعومة الرأس { $n } في { $name }
 a11y-vertex-out = مماس الخروج للرأس { $n } في { $name }
+a11y-mesh-node = العقدة { $n } في { $name }
+a11y-mesh-left = المقبض الأيسر للعقدة { $n } في { $name }
+a11y-mesh-right = المقبض الأيمن للعقدة { $n } في { $name }
+a11y-mesh-up = المقبض العلوي للعقدة { $n } في { $name }
+a11y-mesh-down = المقبض السفلي للعقدة { $n } في { $name }
+mesh-across = خلايا بالعرض
+mesh-down = خلايا بالارتفاع
 
 tip-unsaved = تغييرات غير محفوظة
 

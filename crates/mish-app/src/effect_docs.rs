@@ -43,12 +43,16 @@ fn values(d: &Description, p: &Param) -> [String; 2] {
             [format!("{a} to {b}{unit}"), format!("{default}{unit}")]
         }
         ParamKind::Angle { default } => ["any angle".into(), format!("{default}°")],
-        ParamKind::Point { default: [x, y] } => [
-            "a point".into(),
-            format!("{} %, {} % of the layer", x * 100.0, y * 100.0),
-        ],
+        ParamKind::Point { default: [x, y] } => ["a point".into(), {
+            let [x, y] = [x, y].map(|v| (v * 1000.0).round() / 10.0);
+            format!("{x} %, {y} % of the layer")
+        }],
         ParamKind::Wheel => ["a place on a colour wheel".into(), "its middle".into()],
         ParamKind::Curve => ["a curve from 0 to 1".into(), "a straight line".into()],
+        ParamKind::Mesh { cells: [x, y] } => [
+            "a mesh over the layer".into(),
+            format!("{x} by {y} even cells"),
+        ],
         ParamKind::File => ["a file".into(), "none".into()],
         ParamKind::Names { default } => {
             ["names, one in a line".into(), default.replace('\n', ", ")]

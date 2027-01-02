@@ -65,6 +65,7 @@ cmd-duplicate = 创建副本
 cmd-group-shapes = 将形状编组
 cmd-ungroup-shapes = 取消形状编组
 cmd-mask-soft = 蒙版柔和度
+cmd-mesh = 网格
 cmd-shapes-to-paths = 转换为路径
 cmd-text-to-shapes = 从文本创建形状
 cmd-round-paths = 用点绘制的曲线

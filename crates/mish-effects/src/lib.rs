@@ -58,6 +58,7 @@ pub use flow::SHOWN;
 pub use flow::{BETWEEN, NEXT};
 pub use key::{COLOURS, shows_colours};
 pub use live::{replace_shader, shader_text, shader_version};
+pub use mesh::{mesh_of, params_of};
 pub use modes::MODE_NAMES;
 #[cfg(any(test, feature = "probe"))]
 pub use probe::PROBE;

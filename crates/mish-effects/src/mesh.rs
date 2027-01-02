@@ -5,10 +5,14 @@
 use crate::surface::Surface;
 use crate::{Area, Category, Description, Param, ParamKind, Pass, Picture, Values, grown};
 use mish_core::mesh::{Mesh, Node};
+use mish_core::value::Value;
 
 const EVERYWHERE: Area = [-1e7, -1e7, 1e7, 1e7];
 /// Farther than this no picture reaches.
 const FAR: f64 = 1e6;
+
+/// The one parameter of [`MESH_WARP`].
+const MESH: &str = "mesh";
 
 const SHADER: &str = concat!(
     include_str!("shaders/places.wgsl"),
@@ -40,8 +44,7 @@ const fn point(i: usize) -> Param {
 }
 
 /// The patch between the twelve points, as a mesh of one cell.
-fn patch(v: &Values) -> Mesh {
-    let p = AROUND.map(|(id, _)| v.pair(id));
+fn patch(p: [[f64; 2]; 12]) -> Mesh {
     let way = |from: usize, to: usize| [p[to][0] - p[from][0], p[to][1] - p[from][1]];
     let corner = |at: usize| Node {
         at: p[at],
@@ -75,10 +78,69 @@ fn patch(v: &Values) -> Mesh {
     }
 }
 
+/// The way back from there.
+fn points(m: &Mesh) -> Option<[[f64; 2]; 12]> {
+    let [a, b, d, c] = m.nodes[..] else {
+        return None;
+    };
+    let end = |n: Node, way: [f64; 2]| [n.at[0] + way[0], n.at[1] + way[1]];
+    Some([
+        a.at,
+        end(a, a.right),
+        end(b, b.left),
+        b.at,
+        end(b, b.down),
+        end(c, c.up),
+        c.at,
+        end(c, c.left),
+        end(d, d.right),
+        d.at,
+        end(d, d.up),
+        end(a, a.down),
+    ])
+}
+
+/// The mesh that an effect of this kind lays the layer on, made of its parameters. None for one that
+/// has no mesh, and for one that lacks a parameter.
+pub fn mesh_of(kind: &str, get: impl Fn(&str) -> Option<Value>) -> Option<Mesh> {
+    if kind == MESH_WARP.id {
+        return match get(MESH) {
+            Some(Value::Mesh(m)) if m.is_well_formed() => Some(m),
+            _ => None,
+        };
+    }
+    if kind != BEZIER_WARP.id {
+        return None;
+    }
+    let mut all = [[0.0; 2]; 12];
+    for (to, (id, _)) in all.iter_mut().zip(AROUND) {
+        let Some(Value::Vec2(at)) = get(id) else {
+            return None;
+        };
+        *to = at;
+    }
+    Some(patch(all))
+}
+
+/// The parameters that an effect of this kind has for such a mesh.
+pub fn params_of(kind: &str, mesh: Mesh) -> Vec<(&'static str, Value)> {
+    if kind == MESH_WARP.id {
+        return vec![(MESH, Value::Mesh(mesh))];
+    }
+    let all = points(&mesh).filter(|_| kind == BEZIER_WARP.id);
+    let named = |all: [[f64; 2]; 12]| AROUND.into_iter().zip(all);
+    let all = all.into_iter().flat_map(named);
+    all.map(|((id, _), at)| (id, Value::Vec2(at))).collect()
+}
+
 /// The mesh that leaves the layer as it is, in the picture.
 fn still(v: &Values, [across, down]: [u32; 2]) -> Mesh {
     let [corner, x, y] = v.layer();
     Mesh::even(across, down, [1.0; 2]).mapped([x[0], y[0], corner[0], x[1], y[1], corner[1]])
+}
+
+fn pulled(v: &Values) -> Mesh {
+    patch(AROUND.map(|(id, _)| v.pair(id)))
 }
 
 fn covered(v: &Values, mesh: &Mesh, area: Area) -> Area {
@@ -115,16 +177,16 @@ pub static BEZIER_WARP: Description = Description {
         point(11),
     ],
     shader: SHADER,
-    covers: |v, a| covered(v, &patch(v), a),
+    covers: |v, a| covered(v, &pulled(v), a),
     reads: |_, _| EVERYWHERE,
-    passes: |v, _: &Picture| passes(v, patch(v)),
+    passes: |v, _: &Picture| passes(v, pulled(v)),
 };
 
 /// As many cells as are wanted, whose corners are pulled and have handles.
 pub static MESH_WARP: Description = Description {
     id: "mesh_warp",
     category: Category::Distort,
-    params: &[Param::new("mesh", ParamKind::Mesh { cells: [4, 4] })],
+    params: &[Param::new(MESH, ParamKind::Mesh { cells: [4, 4] })],
     shader: SHADER,
     covers: |v, a| covered(v, v.mesh(), a),
     reads: |_, _| EVERYWHERE,
@@ -134,7 +196,6 @@ pub static MESH_WARP: Description = Description {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mish_core::value::Value;
 
     fn values(of: &'static Description, set: &[(&str, Value)]) -> Values {
         let get = |id: &str| set.iter().find(|(n, _)| *n == id).map(|(_, v)| v.clone());
@@ -164,10 +225,36 @@ mod tests {
         let pulled = Value::Vec2([40.0, -30.0]);
         for (i, (id, [x, y])) in AROUND.into_iter().enumerate() {
             let v = values(&BEZIER_WARP, &[(id, pulled.clone())]);
-            let p = patch(&v).patch(0, 0);
+            let p = pulled(&v).patch(0, 0);
             // Its place among the control points: on the edge, clockwise.
             let on = |part: f64| (part * 3.0).round() as usize;
             assert_eq!(p[on(y)][on(x)], [40.0, -30.0], "{i}: {id}");
         }
+    }
+
+    #[test]
+    fn a_mesh_becomes_the_parameters_it_is_made_of() {
+        for of in [&BEZIER_WARP, &MESH_WARP] {
+            let mut i = 0.0;
+            let set: Vec<(&str, Value)> = of
+                .params
+                .iter()
+                .map(|p| {
+                    i += 1.0;
+                    let other = Value::Vec2([i * 7.0, 100.0 - i]);
+                    match p.default_value([300.0, 200.0]) {
+                        Value::Vec2(_) => (p.id, other),
+                        own => (p.id, own),
+                    }
+                })
+                .collect();
+            let get = |id: &str| set.iter().find(|(n, _)| *n == id).map(|(_, v)| v.clone());
+            let mesh = mesh_of(of.id, get).expect("it has one");
+            assert_eq!(params_of(of.id, mesh), set);
+            assert_eq!(mesh_of(of.id, |_| None), None);
+        }
+        let even = Mesh::even(1, 1, [1.0; 2]);
+        assert!(mesh_of("tint", |_| Some(Value::Mesh(even.clone()))).is_none());
+        assert!(params_of("tint", even).is_empty());
     }
 }

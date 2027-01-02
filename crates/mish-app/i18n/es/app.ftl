@@ -44,6 +44,13 @@ a11y-vertex = Vértice { $n } de { $name }
 a11y-vertex-in = Tangente de entrada del vértice { $n } de { $name }
 a11y-vertex-soft = Suavidad en el vértice { $n } de { $name }
 a11y-vertex-out = Tangente de salida del vértice { $n } de { $name }
+a11y-mesh-node = Nodo { $n } de { $name }
+a11y-mesh-left = Tirador izquierdo del nodo { $n } de { $name }
+a11y-mesh-right = Tirador derecho del nodo { $n } de { $name }
+a11y-mesh-up = Tirador superior del nodo { $n } de { $name }
+a11y-mesh-down = Tirador inferior del nodo { $n } de { $name }
+mesh-across = celdas a lo ancho
+mesh-down = celdas a lo alto
 
 tip-unsaved = Cambios sin guardar
 
