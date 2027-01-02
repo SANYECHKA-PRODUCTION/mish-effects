@@ -136,7 +136,7 @@ enum Grab {
     Feather(soft::Pull),
     Text(text::Draw),
     TextBox(Box<text::Pull>),
-    Paint(paint::Stroking),
+    Paint(Box<paint::Stroking>),
     Resize(paint::Resize),
 }
 

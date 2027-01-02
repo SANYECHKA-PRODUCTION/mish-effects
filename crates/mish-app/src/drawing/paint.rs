@@ -196,13 +196,13 @@ pub(super) fn input(ui: &Ui, area: &Response, h: &mut Handles<'_>, tool: Tool) -
         return true;
     }
     let at = back * h.under(q);
-    h.drawing.grab = Some(Grab::Paint(Stroking {
+    h.drawing.grab = Some(Grab::Paint(Box::new(Stroking {
         hand: Hand::new([at.x, at.y], 1.0, NEAR_THE_HAND / scale),
         target,
         back,
         made: None,
         gesture: Gesture::fresh(),
-    }));
+    })));
     true
 }
 
