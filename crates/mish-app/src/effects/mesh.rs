@@ -142,7 +142,7 @@ struct State {
     drag: Option<Drag>,
 }
 
-fn effect_of<'a>(l: &'a Layer, id: Id) -> Option<&'a Effect> {
+fn effect_of(l: &Layer, id: Id) -> Option<&Effect> {
     l.effects.iter().find(|e| e.id == id)
 }
 

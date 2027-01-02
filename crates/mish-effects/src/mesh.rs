@@ -222,9 +222,9 @@ mod tests {
 
     #[test]
     fn the_points_are_the_corners_and_handles_of_the_patch() {
-        let pulled = Value::Vec2([40.0, -30.0]);
+        let there = Value::Vec2([40.0, -30.0]);
         for (i, (id, [x, y])) in AROUND.into_iter().enumerate() {
-            let v = values(&BEZIER_WARP, &[(id, pulled.clone())]);
+            let v = values(&BEZIER_WARP, &[(id, there.clone())]);
             let p = pulled(&v).patch(0, 0);
             // Its place among the control points: on the edge, clockwise.
             let on = |part: f64| (part * 3.0).round() as usize;
