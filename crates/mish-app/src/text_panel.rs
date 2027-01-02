@@ -531,6 +531,11 @@ fn moved(prop: &Property, by: [f64; 2]) -> Property {
                 *y += by[1];
             }
         }
+        Value::Mesh(m) => {
+            for node in &mut m.nodes {
+                node.at = [node.at[0] + by[0], node.at[1] + by[1]];
+            }
+        }
         _ => {}
     };
     let mut prop = prop.clone();

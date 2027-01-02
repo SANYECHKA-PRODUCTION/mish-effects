@@ -34,9 +34,10 @@ use std::path::{Path, PathBuf};
 /// 14 animators of texts; 15 texts on a path; 16 trackers of a layer; 17 values that name a
 /// mask; 18 the switch that blends frames; 19 the one that makes them from the motion;
 /// 20 keyframes that were found and not set by hand; 21 curves drawn by their vertices alone;
-/// 22 the sound tracks of footage; 23 film in interlaced footage and the layer of an OpenEXR file.
-/// Schemas 1 to 22 read as 23 with defaults.
-pub const SCHEMA_VERSION: u32 = 23;
+/// 22 the sound tracks of footage; 23 film in interlaced footage and the layer of an OpenEXR file;
+/// 24 values that are a mesh.
+/// Schemas 1 to 23 read as 24 with defaults.
+pub const SCHEMA_VERSION: u32 = 24;
 
 /// Refuse project files larger than this before parsing them.
 pub const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;

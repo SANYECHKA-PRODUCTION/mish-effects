@@ -16,6 +16,7 @@ use crate::layer::{
     TextPath, TrackMatte, props,
 };
 use crate::letters::Letters;
+use crate::mesh::Mesh;
 use crate::project::{
     AlphaMode, BitDepth, CompSettings, FieldMode, Footage, FootageMeta, ItemKind, Project,
     ProjectSettings,
@@ -183,6 +184,15 @@ fn value(rng: &mut Rng, kind: ValueKind, layers: &[Id]) -> Value {
             Value::Gradient(Gradient {
                 stops: at.into_iter().map(stop).collect(),
             })
+        }
+        ValueKind::Mesh => {
+            let cells = [1 + rng.below(3) as u32, 1 + rng.below(3) as u32];
+            let mut mesh = Mesh::even(cells[0], cells[1], [rng.num(), rng.num()]);
+            for node in &mut mesh.nodes {
+                node.at = [rng.num(), rng.num()];
+                node.right = [rng.num(), rng.num()];
+            }
+            Value::Mesh(mesh)
         }
         ValueKind::Text => Value::Text(rng.name()),
         ValueKind::Enum => Value::Enum(rng.below(30) as u32),
@@ -903,6 +913,7 @@ pub fn command(p: &Project, rng: &mut Rng) -> Command {
                 ValueKind::Scalar,
                 ValueKind::Color,
                 ValueKind::Path,
+                ValueKind::Mesh,
                 ValueKind::Enum,
                 ValueKind::Layer,
                 ValueKind::Mask,

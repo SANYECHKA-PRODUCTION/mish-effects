@@ -54,21 +54,23 @@ fn between(a: [f64; 2], b: [f64; 2], f: f64) -> [f64; 2] {
     [0, 1].map(|i| a[i] + (b[i] - a[i]) * f)
 }
 
-/// How much each of four control points counts at `t`, and how fast that changes.
-fn weights(t: f64) -> ([f64; 4], [f64; 4]) {
-    let s = 1.0 - t;
-    (
-        [s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t],
-        [
-            -3.0 * s * s,
-            3.0 * s * (s - 2.0 * t),
-            3.0 * t * (2.0 * s - t),
-            3.0 * t * t,
-        ],
-    )
+/// How much each of four control points counts at `t`, and how fast that changes. Before 0 and
+/// after 1 a curve goes on straight, the way it went there.
+pub fn weights(t: f64) -> ([f64; 4], [f64; 4]) {
+    let on = t.clamp(0.0, 1.0);
+    let (s, beyond) = (1.0 - on, t - on);
+    let speed = [
+        -3.0 * s * s,
+        3.0 * s * (s - 2.0 * on),
+        3.0 * on * (2.0 * s - on),
+        3.0 * on * on,
+    ];
+    let there = [s * s * s, 3.0 * s * s * on, 3.0 * s * on * on, on * on * on];
+    ([0, 1, 2, 3].map(|i| there[i] + speed[i] * beyond), speed)
 }
 
-fn sum(p: &Patch, x: [f64; 4], y: [f64; 4]) -> [f64; 2] {
+/// The control points of a cell, each as often as it counts across and down.
+pub fn sum(p: &Patch, x: [f64; 4], y: [f64; 4]) -> [f64; 2] {
     let mut out = [0.0; 2];
     for (row, y) in p.iter().zip(y) {
         for (point, x) in row.iter().zip(x) {
@@ -79,7 +81,7 @@ fn sum(p: &Patch, x: [f64; 4], y: [f64; 4]) -> [f64; 2] {
 }
 
 /// Where the place `[u, v]` of a cell goes, both from 0 to 1, and how far that moves for a step of
-/// `u` and one of `v`.
+/// `u` and one of `v`. Beyond its edges it goes on straight.
 pub fn on_patch(p: &Patch, [u, v]: [f64; 2]) -> ([f64; 2], [[f64; 2]; 2]) {
     let ((x, dx), (y, dy)) = (weights(u), weights(v));
     (sum(p, x, y), [sum(p, dx, y), sum(p, x, dy)])
@@ -177,17 +179,34 @@ impl Mesh {
         on_patch(&self.patch(i, j), [u, v])
     }
 
-    /// Whether it leaves every place of a layer of `size` where it is, but for what nobody sees.
-    pub fn is_even(&self, size: [f64; 2]) -> bool {
-        let even = Mesh::even(self.across, self.down, size);
+    /// The mesh somewhere else: `map` leads there, the rows of a 2×3 matrix.
+    #[must_use]
+    pub fn mapped(&self, [a, b, c, d, e, f]: [f64; 6]) -> Mesh {
+        let way = |[x, y]: [f64; 2]| [a * x + b * y, d * x + e * y];
+        let one = |n: &Node| Node {
+            at: add(way(n.at), [c, f]),
+            left: way(n.left),
+            right: way(n.right),
+            up: way(n.up),
+            down: way(n.down),
+        };
+        Mesh {
+            nodes: self.nodes.iter().map(one).collect(),
+            ..*self
+        }
+    }
+
+    /// Whether it takes every place where `other` does, but for what nobody sees.
+    pub fn is_like(&self, other: &Mesh) -> bool {
         let near = |a: [f64; 2], b: [f64; 2]| (0..2).all(|i| (a[i] - b[i]).abs() < 1e-6);
         let (last, lowest) = (self.across as usize, self.down as usize);
         let wide = last + 1;
-        self.nodes.len() == even.nodes.len()
+        (self.across, self.down) == (other.across, other.down)
+            && self.nodes.len() == other.nodes.len()
             && self
                 .nodes
                 .iter()
-                .zip(&even.nodes)
+                .zip(&other.nodes)
                 .enumerate()
                 .all(|(n, (a, b))| {
                     let (i, j) = (n % wide, n / wide);
@@ -322,8 +341,9 @@ mod tests {
     fn an_even_mesh_leaves_every_place_where_it_is() {
         for (across, down) in [(1, 1), (3, 2), (MAX_CELLS, 5)] {
             let m = Mesh::even(across, down, SIZE);
-            assert!(m.is_well_formed() && m.is_even(SIZE));
-            for [u, v] in places(across, down) {
+            assert!(m.is_well_formed());
+            let beyond = [[-0.5, 0.5], [0.3, f64::from(down) + 2.0], [-1.0, -1.0]];
+            for [u, v] in places(across, down).chain(beyond) {
                 let want = [
                     u / f64::from(across) * SIZE[0],
                     v / f64::from(down) * SIZE[1],
@@ -335,13 +355,47 @@ mod tests {
                 assert!(far(ways[1], [0.0, cell[1]]) < 1e-9);
             }
         }
-        assert!(!pulled(3, 2).is_even(SIZE));
+    }
+
+    #[test]
+    fn two_meshes_are_alike_by_what_is_seen_of_them() {
+        let even = Mesh::even(2, 2, SIZE);
+        assert!(even.is_like(&even) && !pulled(2, 2).is_like(&even));
+        assert!(!even.is_like(&Mesh::even(2, 3, SIZE)));
         // What points out of it says nothing.
-        let mut m = Mesh::even(2, 2, SIZE);
+        let mut m = even.clone();
         m.nodes[0].left = [5.0, 5.0];
-        assert!(m.is_even(SIZE));
+        assert!(m.is_like(&even));
         m.nodes[0].right = [5.0, 5.0];
-        assert!(!m.is_even(SIZE));
+        assert!(!m.is_like(&even));
+    }
+
+    #[test]
+    fn a_mesh_is_taken_somewhere_else_as_a_whole() {
+        let m = pulled(3, 2);
+        let map = [0.5, -2.0, 7.0, 1.5, 0.25, -30.0];
+        let there = m.mapped(map);
+        for [u, v] in places(3, 2).chain([[-0.7, 1.2], [3.5, 2.5]]) {
+            let [x, y] = m.place([u, v]).0;
+            let want = [
+                map[0] * x + map[1] * y + map[2],
+                map[3] * x + map[4] * y + map[5],
+            ];
+            assert!(far(there.place([u, v]).0, want) < 1e-9);
+        }
+    }
+
+    #[test]
+    fn beyond_the_edge_it_goes_on_straight() {
+        let m = pulled(3, 2);
+        for (on, out) in [([0.0, 0.7], [-1.0, 0.0]), ([1.4, 2.0], [0.0, 1.0])] {
+            let (at, [x, y]) = m.place(on);
+            let way = add(by(x, out[0]), by(y, out[1]));
+            for far_out in [0.1, 1.0, 8.0] {
+                let there = m.place(add(on, by(out, far_out))).0;
+                assert!(far(there, add(at, by(way, far_out))) < 1e-9);
+            }
+        }
     }
 
     #[test]
@@ -431,7 +485,7 @@ mod tests {
         }
         // An even one stays even, whatever the numbers are.
         let even = Mesh::even(5, 7, SIZE).with_cells(3, 2);
-        assert!(even.is_even(SIZE));
+        assert!(even.is_like(&Mesh::even(3, 2, SIZE)));
         // A corner of the picture stays one.
         let mut bent = Mesh::even(2, 1, SIZE);
         bent.nodes[1].right = [30.0, 40.0];

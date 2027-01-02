@@ -2,6 +2,7 @@
 //! Property values.
 
 use crate::Id;
+use crate::mesh::Mesh;
 use serde::{Deserialize, Serialize};
 
 /// A Bezier path (masks, shapes, path properties). Tangents are relative to their vertex.
@@ -180,6 +181,8 @@ pub enum Value {
     Color([f64; 4]),
     Path(BezierPath),
     Gradient(Gradient),
+    /// How a layer is pulled out of shape, in its pixels.
+    Mesh(Mesh),
     Text(String),
     /// Index into a fixed menu (blend mode, light type...).
     Enum(u32),
@@ -199,6 +202,7 @@ pub enum ValueKind {
     Color,
     Path,
     Gradient,
+    Mesh,
     Text,
     Enum,
     Layer,
@@ -227,6 +231,7 @@ impl Value {
             Value::Color(_) => ValueKind::Color,
             Value::Path(_) => ValueKind::Path,
             Value::Gradient(_) => ValueKind::Gradient,
+            Value::Mesh(_) => ValueKind::Mesh,
             Value::Text(_) => ValueKind::Text,
             Value::Enum(_) => ValueKind::Enum,
             Value::Layer(_) => ValueKind::Layer,
@@ -234,11 +239,12 @@ impl Value {
         }
     }
 
-    /// Finite numbers and well-formed paths. JSON cannot store NaN, and NaN poisons rendering.
+    /// Finite numbers, well-formed paths and meshes. JSON cannot store NaN, and NaN poisons rendering.
     pub fn is_valid(&self) -> bool {
         match self {
             Value::Path(p) => p.is_well_formed(),
             Value::Gradient(g) => g.is_well_formed(),
+            Value::Mesh(m) => m.is_well_formed(),
             _ => self.components().iter().all(|c| c.is_finite()),
         }
     }
