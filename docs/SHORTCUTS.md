@@ -71,7 +71,13 @@ fails when it is out of date.
 | Ellipse | `O` | `O` |
 | Polygon | `Y` | `Y` |
 | Star | `S` | `S` |
+| Brush | `B` | `B` |
+| Eraser | `X` | `X` |
 | Text | `T` | `T` |
+| Larger Brush | `=` | `=` |
+| Smaller Brush | `−` | `−` |
+| Softer Brush | `⇧=` | `Shift+=` |
+| Harder Brush | `⇧−` | `Shift+−` |
 
 ### Composition
 
