@@ -8,6 +8,8 @@
 
 use crate::Id;
 use crate::layer::props;
+use crate::paint::Stroke;
+use imbl::Vector;
 use serde::{Deserialize, Serialize};
 
 /// A layer with more effects than this is refused.
@@ -30,6 +32,10 @@ pub struct Effect {
     /// What the user called it. Empty: the name of the effect in the language of the program.
     pub name: String,
     pub enabled: bool,
+    /// Of an effect that paints, the topmost first.
+    // Added in schema 25.
+    #[serde(default, skip_serializing_if = "Vector::is_empty")]
+    pub strokes: Vector<Stroke>,
 }
 
 impl Effect {
@@ -39,7 +45,18 @@ impl Effect {
             kind: kind.into(),
             name: String::new(),
             enabled: true,
+            strokes: Vector::new(),
         }
+    }
+
+    /// Its id and those of its strokes.
+    pub fn ids(&self) -> impl Iterator<Item = Id> {
+        std::iter::once(self.id).chain(self.strokes.iter().map(|s| s.id))
+    }
+
+    /// The one of its strokes that has this id.
+    pub fn stroke(&self, id: Id) -> Option<&Stroke> {
+        self.strokes.iter().find(|s| s.id == id)
     }
 
     /// The path of one of the parameters of effect `id` in its layer.

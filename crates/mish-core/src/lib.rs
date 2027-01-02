@@ -14,6 +14,7 @@ pub mod frames;
 pub mod history;
 pub mod layer;
 pub mod letters;
+pub mod paint;
 pub mod project;
 pub mod property;
 #[cfg(any(test, feature = "testgen"))]
