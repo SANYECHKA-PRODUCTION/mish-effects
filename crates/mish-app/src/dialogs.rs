@@ -1094,20 +1094,7 @@ fn release_notes(ui: &mut Ui, r: &Release) {
     if r.notes.trim().is_empty() {
         ui.label(egui::RichText::new(tr("update-no-notes")).color(p.text_dim));
     }
-    for line in r.notes.lines().map(str::trim).filter(|l| !l.is_empty()) {
-        if line.starts_with('#') {
-            let text = egui::RichText::new(line.trim_start_matches('#').trim())
-                .font(FontId::new(13.0, FontFamily::Name(MEDIUM.into())));
-            ui.label(text.color(p.text));
-        } else if let Some(item) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
-            ui.horizontal_top(|ui| {
-                ui.label(egui::RichText::new("•").color(p.text_faint));
-                ui.add(egui::Label::new(egui::RichText::new(item).color(p.text)).wrap());
-            });
-        } else {
-            ui.label(egui::RichText::new(line).color(p.text));
-        }
-    }
+    crate::notes::show(ui, &r.notes, crate::i18n::lang());
 }
 
 /// Unsaved changes: save, discard or stay.
