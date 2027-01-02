@@ -122,6 +122,14 @@ impl Mesh {
             && self.nodes.iter().all(finite)
     }
 
+    /// The numbers that all nodes are made of.
+    pub fn numbers_mut(&mut self) -> impl Iterator<Item = &mut f64> {
+        fn one(n: &mut Node) -> [&mut [f64; 2]; 5] {
+            [&mut n.at, &mut n.left, &mut n.right, &mut n.up, &mut n.down]
+        }
+        self.nodes.iter_mut().flat_map(one).flatten()
+    }
+
     /// The place of a node in the list: `i` to the right, `j` down.
     pub fn index(&self, i: u32, j: u32) -> usize {
         j as usize * (self.across as usize + 1) + i as usize

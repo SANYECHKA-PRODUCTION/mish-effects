@@ -243,6 +243,7 @@ pub fn wgsl_with(d: &Description, text: &str) -> String {
             | ParamKind::Wheel => "vec2<f32>",
             ParamKind::Number { .. } | ParamKind::Angle { .. } => "f32",
             ParamKind::Curve
+            | ParamKind::Mesh { .. }
             | ParamKind::File
             | ParamKind::Names { .. }
             | ParamKind::Layer
@@ -302,8 +303,10 @@ pub fn param_block(v: &Values) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::surface::VS_SURFACE;
     use crate::{ALL, BETWEEN, Category, Input, PROBE, Picture, SHOWN};
     use mish_core::Id;
+    use mish_core::mesh::Mesh;
     use mish_core::value::{BezierPath, Value};
     use wgpu::naga;
 
@@ -329,6 +332,11 @@ mod tests {
                 // Not in the middle, where some have nothing to do.
                 ParamKind::Point { .. } => Value::Vec2([400.0, 700.0]),
                 ParamKind::Outline { .. } => Value::Mask(Some(Id(id.len() as u64))),
+                ParamKind::Mesh { .. } => {
+                    let mut mesh = Mesh::even(2, 1, [1920.0, 1080.0]);
+                    mesh.nodes[1].at = [400.0, 700.0];
+                    Value::Mesh(mesh)
+                }
                 _ => p.default_value([1920.0, 1080.0]),
             })
         };
@@ -414,6 +422,8 @@ mod tests {
             assert!(shader || p.table || p.inputs.is_empty(), "{}", d.id);
             let known = !shader || module.entry_points.iter().any(|e| e.name == p.entry);
             assert!(known, "{}: no {}", d.id, p.entry);
+            let on = module.entry_points.iter().any(|e| e.name == VS_SURFACE);
+            assert!(p.mesh.is_none() || (on && p.shrink == 1), "{}", d.id);
             assert!(p.inputs.len() <= INPUTS, "{}", d.id);
             assert!((p.shrink.is_power_of_two() && p.shrink <= 64), "{}", d.id);
             let earlier = |n: &Input| !matches!(n, Input::Pass(n) if *n >= i);
@@ -422,7 +432,9 @@ mod tests {
         let brushes = passes.iter().filter(|p| p.brush.is_some()).count();
         let sounds = passes.iter().filter(|p| p.sound.is_some()).count();
         let inside = passes.iter().filter(|p| p.inside.is_some()).count();
-        assert!(brushes <= 1 && sounds <= 1 && inside <= 1, "{}", d.id);
+        let meshes = passes.iter().filter(|p| p.mesh.is_some()).count();
+        let most = brushes.max(sounds).max(inside).max(meshes);
+        assert!(most <= 1, "{}", d.id);
         let last = passes
             .last()
             .is_none_or(|p| p.shrink == 1 && (p.table || !p.inputs.is_empty()));

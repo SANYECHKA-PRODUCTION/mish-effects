@@ -2,6 +2,7 @@
 //! The values that the parameters of an effect have at one moment.
 
 use crate::{Area, Description, Param, ParamKind, Unit, curve};
+use mish_core::mesh::Mesh;
 use mish_core::value::Value;
 use mish_core::{Id, Time};
 use std::path::{Path, PathBuf};
@@ -73,6 +74,8 @@ pub struct Values {
     file: Option<PathBuf>,
     other: Option<Id>,
     mask: Option<Id>,
+    /// Without a cell for an effect that has none.
+    mesh: Mesh,
     /// The masks whose lines are wanted, by where their places begin in `all`.
     lines: Vec<(usize, Id)>,
     /// A set of objects and those that are chosen in it.
@@ -109,6 +112,7 @@ impl Values {
         let mut file = None;
         let mut other = None;
         let mut mask = None;
+        let mut mesh = Mesh::default();
         let mut lines = Vec::new();
         let mut set = String::new();
         let mut chosen = None;
@@ -159,6 +163,13 @@ impl Values {
                     all.extend(own.unwrap_or_default());
                     continue;
                 }
+                (ParamKind::Mesh { .. }, Value::Mesh(mut own)) => {
+                    for v in own.numbers_mut() {
+                        *v = v.clamp(-FARTHEST, FARTHEST);
+                    }
+                    mesh = own;
+                    [0.0; 4]
+                }
                 (ParamKind::File, Value::Text(path)) => {
                     file = (!path.is_empty()).then(|| PathBuf::from(path));
                     [0.0; 4]
@@ -197,6 +208,7 @@ impl Values {
             file,
             other,
             mask,
+            mesh,
             lines,
             objects: chosen.map(|names| [set, names]),
             linear: false,
@@ -354,6 +366,11 @@ impl Values {
         self.mask
     }
 
+    /// Where the cells of the layer go, in the picture.
+    pub fn mesh(&self) -> &Mesh {
+        &self.mesh
+    }
+
     /// Every parameter with what it has.
     pub fn by_param(&self) -> impl Iterator<Item = (&'static Param, &[[f64; 4]])> {
         let mut rest = &self.all[..];
@@ -398,8 +415,13 @@ impl Values {
             d * q + e * t,
             d * r + e * u + f,
         ];
+        let mut mesh = self.mesh.mapped([a, b, c, d, e, f]);
+        for v in mesh.numbers_mut() {
+            *v = near([*v; 4])[0];
+        }
         Values {
             all: all.collect(),
+            mesh,
             map,
             scale: [0, 1].map(|i| {
                 let s = self.scale[i] * scale[i];
