@@ -22,6 +22,7 @@ rq-missing = تعذّرت قراءة اللقطات: { $files }
 rq-odd-sides = يجب أن تكون الأضلاع زوجية، لا { $w } × { $h }
 rq-too-small = صغير جدًا: يبدأ هذا التنسيق من { $w } × { $h }
 rq-too-large = كبير جدًا: أقصى طول للضلع { $most } بكسل
+rq-no-frames = ينتهي التكوين قبل هذه الإطارات
 rq-stopped = متوقف
 rq-frames = الإطارات { $from }–{ $to }
 rq-pause = إيقاف مؤقت

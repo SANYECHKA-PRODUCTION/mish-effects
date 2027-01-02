@@ -89,6 +89,18 @@ fn fonts(p: &Project) -> impl Iterator<Item = &String> {
         .flat_map(fonts_of)
 }
 
+/// There is nothing to render this footage from: a render takes the file itself, and the proxy only
+/// in its place. `lost` says which files are not there.
+pub fn leaves_hole(f: &Footage, lost: impl Fn(&str) -> bool) -> bool {
+    lost(&f.path) && lost(shown(f))
+}
+
+/// The file that is shown for footage: its own, or a proxy.
+fn shown(f: &Footage) -> &String {
+    let proxy = f.proxy.as_ref().filter(|_| f.use_proxy);
+    proxy.unwrap_or(&f.path)
+}
+
 impl Gone {
     /// Once a frame. `project` tells one project from another.
     pub fn follow(&mut self, ctx: &egui::Context, p: &Project, project: u64, revision: u64) {
@@ -139,19 +151,12 @@ impl Gone {
 
     /// The file that is shown for this footage is not there.
     pub fn is_gone(&self, f: &Footage) -> bool {
-        let shown = f.proxy.as_ref().filter(|_| f.use_proxy);
-        self.lost.files.contains(shown.unwrap_or(&f.path))
+        self.lost.files.contains(shown(f))
     }
 
     /// A file of the project is not there.
     pub fn is_lost(&self, file: &str) -> bool {
         self.lost.files.contains(file)
-    }
-
-    /// There is nothing to render this footage from: a render takes the file itself, and the
-    /// proxy only in its place.
-    pub fn leaves_hole(&self, f: &Footage) -> bool {
-        self.is_lost(&f.path) && (!f.use_proxy || self.is_gone(f))
     }
 
     /// The fonts of the project that are not on this computer.

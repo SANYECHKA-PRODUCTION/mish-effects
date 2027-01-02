@@ -208,7 +208,7 @@ fn card(
         left: rect.left() + 10.0,
         column: rect.right() - 270.0_f32.min(rect.width() * 0.5),
     };
-    title(ui, item, &at, p);
+    title(ui, item, cx.project, &at, p);
     let mut drop = None;
     for (n, row) in rows.into_iter().enumerate() {
         format(ui, item, n, at.side(row), offered);
@@ -270,11 +270,9 @@ fn close(
     resp.clicked()
 }
 
-fn title(ui: &Ui, item: &Item, at: &Lines, p: &Palette) {
-    let range = [
-        ("from", item.range[0].into()),
-        ("to", (item.range[1] - 1).into()),
-    ];
+fn title(ui: &Ui, item: &Item, project: Option<&Project>, at: &Lines, p: &Palette) {
+    let [from, to] = item.named(project);
+    let range = [("from", from.into()), ("to", (to - 1).into())];
     let small = FontId::proportional(11.0);
     let frames = trf("rq-frames", &range);
     let frames = ui.painter().layout_no_wrap(frames, small, p.text_dim);

@@ -50,7 +50,7 @@ impl Kept {
             version: VERSION,
             name: item.name.clone(),
             comp: item.comp.0,
-            range: item.range,
+            range: item.frames(Some(project)),
             allow_missing: item.allow_missing,
             files: (item.files.iter())
                 .map(|f| Written {
@@ -124,8 +124,12 @@ pub fn left_behind(dir: &Path) -> Vec<(Kept, Item)> {
             name: n.name,
             files: files.filter(|f| !f.is_empty())?,
             range: n.range,
+            rate: None,
             state: State::CutOff,
             own: Some(Arc::new(project)),
+            home: None,
+            made: None,
+            kept: true,
             allow_missing: n.allow_missing,
             begun: true,
         })

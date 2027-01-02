@@ -108,7 +108,8 @@ pub enum Concern {
 }
 
 enum Msg {
-    Started(u64),
+    /// It, and the frames it is about.
+    Started(u64, [i64; 2]),
     Progress {
         id: u64,
         done: i64,
@@ -207,6 +208,28 @@ impl Queue {
         id
     }
 
+    /// Another project is about to be opened: what is in the queue stays with this one, which is in
+    /// the file `home`.
+    pub fn stay_with(&mut self, project: &Project, home: Option<&Path>) {
+        let mut shared = None;
+        for i in self.items.iter_mut().filter(|i| i.own.is_none()) {
+            let own = shared.get_or_insert_with(|| Arc::new(project.clone()));
+            i.own = Some(own.clone());
+            i.home = home.map(Path::to_path_buf);
+        }
+    }
+
+    /// This project was opened from the file `home`: what belongs to it follows it again. A
+    /// composition that was never saved is not in it, and its render keeps what it has.
+    pub fn come_home(&mut self, project: &Project, home: &Path) {
+        let back = |i: &&mut Item| i.home.as_deref() == Some(home);
+        for i in self.items.iter_mut().filter(back) {
+            if project.comp(i.comp).is_some() {
+                (i.own, i.home) = (None, None);
+            }
+        }
+    }
+
     fn number(&mut self) -> u64 {
         self.next += 1;
         self.next - 1
@@ -262,7 +285,7 @@ impl Queue {
     }
 
     /// What should be known before the start. `gone` says which files of the open project are not
-    /// there and which fonts.
+    /// there and which fonts; for a render of another one they are looked for here and now.
     pub fn look(&self, open: Option<&Project>, gone: &crate::gone::Gone) -> Vec<Concern> {
         let (mut files, mut proxies, mut fonts) = (Vec::new(), Vec::new(), Vec::new());
         // The same number of free bytes is the same disk.
@@ -276,19 +299,25 @@ impl Queue {
                 let mish_core::project::ItemKind::Footage(f) = &item.kind else {
                     continue;
                 };
-                if gone.leaves_hole(f) {
+                let lost =
+                    |file: &str| gone.is_lost(file) || i.own.is_some() && !Path::new(file).exists();
+                if crate::gone::leaves_hole(f, lost) {
                     files.push(item.name.to_string());
-                } else if gone.is_lost(&f.path) {
+                } else if lost(&f.path) {
                     proxies.push(item.name.to_string());
                 }
             }
             for c in mish_export::used_comps(p, i.comp, |_| true) {
                 let used = c.layers.values().flat_map(crate::gone::fonts_of);
-                fonts.extend(used.filter(|f| gone.fonts().contains(*f)).cloned());
+                let lacks = |f: &&String| {
+                    gone.fonts().contains(*f) || i.own.is_some() && !mish_text::is_available(f)
+                };
+                fonts.extend(used.filter(lacks).cloned());
             }
             let Some(c) = p.comp(i.comp) else { continue };
             for f in &i.files {
-                let needs = mish_export::room_needed(f.preset.0, c, i.range[1] - i.range[0]);
+                let [from, to] = i.frames(open);
+                let needs = mish_export::room_needed(f.preset.0, c, to - from);
                 let dir = f.out.parent().unwrap_or(Path::new(""));
                 if let Some(has) = mish_media::disk::room(dir) {
                     *disks.entry(has).or_default() += needs;
@@ -335,14 +364,16 @@ impl Queue {
             return;
         }
         let shared = open.map(|p| Arc::new(p.clone()));
-        let job = |i: Item| {
+        let job = |mut i: Item| {
             let p = i.own.clone().or_else(|| shared.clone())?;
+            (i.range, i.rate) = (i.frames(Some(&p)), None);
             Some((i, p))
         };
         let jobs: Vec<(Item, Arc<Project>)> = ready.into_iter().filter_map(job).collect();
         let ids: Vec<u64> = jobs.iter().map(|(i, _)| i.id).collect();
         for i in self.items.iter_mut().filter(|i| ids.contains(&i.id)) {
             i.begun = true;
+            i.made = Some(i.frames(open));
         }
         // The thread writes notes of its own.
         for id in &ids {
@@ -373,7 +404,7 @@ impl Queue {
                     Go::Leave => return,
                     Go::Stop => State::Stopped,
                     Go::On => {
-                        let _ = tx.send(Msg::Started(job.id));
+                        let _ = tx.send(Msg::Started(job.id, job.range));
                         ctx.request_repaint();
                         let r = render(&mut engine, project, job, tx, ctx, gate);
                         if gate.want() == Want::Leave {
@@ -446,7 +477,7 @@ impl Queue {
     pub fn poll(&mut self) {
         for m in self.rx.try_iter().collect::<Vec<_>>() {
             match m {
-                Msg::Started(id) => {
+                Msg::Started(id, [from, to]) => {
                     self.began = Some(Instant::now());
                     self.set(
                         id,
@@ -460,8 +491,8 @@ impl Queue {
                         let about = [
                             ("name", i.name.as_str().into()),
                             ("files", i.outs().into()),
-                            ("from", i.range[0].into()),
-                            ("to", (i.range[1] - 1).into()),
+                            ("from", from.into()),
+                            ("to", (to - 1).into()),
                         ];
                         trf("rq-log-start", &about)
                     });
@@ -598,7 +629,7 @@ mod tests {
         let a = q.add(Id(1), "a".into(), "a.mp4".into(), [0, 10]);
         q.add(Id(1), "b".into(), "b.mp4".into(), [0, 10]);
         q.launch(move |tx, _, _| {
-            let _ = tx.send(Msg::Started(a));
+            let _ = tx.send(Msg::Started(a, [0, 10]));
             let _ = tx.send(Msg::Progress {
                 id: a,
                 done: 3,
