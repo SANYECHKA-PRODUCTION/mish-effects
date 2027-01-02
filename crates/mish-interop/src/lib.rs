@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Files of other programs as what a project here is made of.
 //!
-//! So far: SVG, PDF and Illustrator files as shape layers. See docs/ARCHITECTURE.md; what is
-//! read and how far is tracked in docs/PARITY.md.
+//! So far: SVG, PDF and Illustrator files as shape layers, and projects of After Effects that a
+//! script has written there. See docs/ARCHITECTURE.md; what is read and how far is tracked in
+//! docs/PARITY.md.
 #![forbid(unsafe_code)]
 
+pub mod mishx;
 pub mod pdf;
 pub mod svg;
 
