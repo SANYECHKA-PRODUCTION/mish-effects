@@ -65,6 +65,7 @@ cmd-duplicate = Телнұсқа жасау
 cmd-group-shapes = Фигураларды топтау
 cmd-ungroup-shapes = Фигуралар тобын тарату
 cmd-mask-soft = Маска жұмсақтығы
+cmd-mesh = Тор
 cmd-shapes-to-paths = Контурға айналдыру
 cmd-text-to-shapes = Мәтіннен фигуралар
 cmd-round-paths = Нүктелермен қисық

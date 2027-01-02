@@ -8,6 +8,7 @@
 //! step, and an animated property gets a key at the current time, as in the panels.
 
 use crate::drawing::{self, Drawing, Tool};
+use crate::effects::mesh;
 use crate::properties::set_command;
 use crate::text_panel::resized;
 use crate::theme::{LEMON, ON_IMAGE};
@@ -494,6 +495,8 @@ pub fn show(ui: &mut Ui, area: &Response, mut h: Handles<'_>) -> Option<Id> {
         }
     }
 
+    // The mesh of a selected effect has its nodes where the handles of the box would be.
+    let warped = mesh::shown(&h).filter(|_| selecting);
     let mut held = None;
     for id in &selected {
         let Some(l) = h.comp.layers.get(id) else {
@@ -504,12 +507,16 @@ pub fn show(ui: &mut Ui, area: &Response, mut h: Handles<'_>) -> Option<Id> {
             motion_path(ui, &mut h, *id, l, &mut grab);
         }
         // Selected vertices have a box of their own.
-        let handles = selected.len() == 1 && selecting && !drawing::frame::is_shown(&h);
+        let free = warped.is_none() && !drawing::frame::is_shown(&h);
+        let handles = selected.len() == 1 && selecting && free;
         if layer_box(ui, &mut h, *id, l, handles, &mut grab) {
             held = Some(*id);
         }
     }
     drawing::show(ui, area, &mut h);
+    if let Some(of) = warped {
+        mesh::show(ui, &mut h, of);
+    }
 
     // The drag in progress.
     let (down, released, pointer) = ui.input(|i| {

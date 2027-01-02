@@ -7,6 +7,7 @@ use common::{B, S, at, close, render, render_with};
 use mish_core::drawing::{Mask, MaskMode};
 use mish_core::effect::Effect;
 use mish_core::layer::{BlendMode, LayerKind, Switch, props};
+use mish_core::mesh::Mesh;
 use mish_core::project::{BitDepth, MotionBlur};
 use mish_core::property::PropGroup;
 use mish_core::value::BezierPath;
@@ -650,6 +651,17 @@ fn random_effects(part: usize) {
                         Value::Layer(_) => {
                             let all = &b.p().comp(c).expect("comp").order;
                             Value::Layer(all.iter().nth(pick(&mut rng, all.len() + 1)).copied())
+                        }
+                        Value::Mesh(_) => {
+                            let cells = [1 + pick(&mut rng, 4), 1 + pick(&mut rng, 4)];
+                            let [x, y] = cells.map(|n| n as u32);
+                            let mut mesh = Mesh::even(x, y, [60.0, 60.0]);
+                            for v in mesh.numbers_mut() {
+                                if pick(&mut rng, 3) == 0 {
+                                    *v = num(&mut rng);
+                                }
+                            }
+                            Value::Mesh(mesh)
                         }
                         Value::Mask(_) => {
                             Value::Mask(masks.get(pick(&mut rng, masks.len() + 1)).copied())

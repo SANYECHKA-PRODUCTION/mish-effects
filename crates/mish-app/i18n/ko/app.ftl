@@ -44,6 +44,13 @@ a11y-vertex = { $name }의 꼭짓점 { $n }
 a11y-vertex-in = { $name }의 꼭짓점 { $n }의 들어오는 접선
 a11y-vertex-soft = { $name }의 꼭짓점 { $n }의 부드러움
 a11y-vertex-out = { $name }의 꼭짓점 { $n }의 나가는 접선
+a11y-mesh-node = { $name }의 노드 { $n }
+a11y-mesh-left = { $name }의 노드 { $n }의 왼쪽 핸들
+a11y-mesh-right = { $name }의 노드 { $n }의 오른쪽 핸들
+a11y-mesh-up = { $name }의 노드 { $n }의 위쪽 핸들
+a11y-mesh-down = { $name }의 노드 { $n }의 아래쪽 핸들
+mesh-across = 가로 칸 수
+mesh-down = 세로 칸 수
 
 tip-unsaved = 저장하지 않은 변경 사항
 

@@ -44,6 +44,13 @@ a11y-vertex = { $name } の頂点 { $n }
 a11y-vertex-in = { $name } の頂点 { $n } の入力接線
 a11y-vertex-soft = { $name } の頂点 { $n } の柔らかさ
 a11y-vertex-out = { $name } の頂点 { $n } の出力接線
+a11y-mesh-node = { $name } の節点 { $n }
+a11y-mesh-left = { $name } の節点 { $n } の左ハンドル
+a11y-mesh-right = { $name } の節点 { $n } の右ハンドル
+a11y-mesh-up = { $name } の節点 { $n } の上ハンドル
+a11y-mesh-down = { $name } の節点 { $n } の下ハンドル
+mesh-across = 横のセル数
+mesh-down = 縦のセル数
 
 tip-unsaved = 未保存の変更
 

@@ -65,6 +65,7 @@ cmd-duplicate = Duplicate
 cmd-group-shapes = Group Shapes
 cmd-ungroup-shapes = Ungroup Shapes
 cmd-mask-soft = Mask Softness
+cmd-mesh = Mesh
 cmd-shapes-to-paths = Convert to Paths
 cmd-text-to-shapes = Create Shapes from Text
 cmd-round-paths = Curve by Points

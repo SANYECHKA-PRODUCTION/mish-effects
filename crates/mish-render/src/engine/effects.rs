@@ -2,17 +2,22 @@
 //! Runs the effects of a layer.
 
 use super::{
-    COMMON, Engine, Held, Look, RenderError, Run, draw, full_view, mip_levels, picture, tex_entry,
-    uniform_entry,
+    COMMON, Engine, Held, Look, RenderError, Run, clear_only, draw, full_view, mip_levels, picture,
+    tex_entry, uniform_entry,
 };
 use crate::effects::{EffectsPlan, Pixels, Step, size_of};
 use mish_color::Conversion;
 use mish_core::{Id, Time};
-use mish_effects::{Description, FxU, INPUTS, Input, InputU, param_block, wgsl};
+use mish_effects::{
+    Description, FxU, INPUTS, Input, InputU, NUMBERS, Surface, VS_SURFACE, param_block, wgsl,
+};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use wgpu::naga;
 use wgpu::util::DeviceExt;
+
+/// A pass of an effect, and what it draws into.
+type Shown = (&'static Description, &'static str, wgpu::TextureFormat);
 
 /// Which pass of which shader, and what it draws into.
 type Which = (&'static str, u64, &'static str, wgpu::TextureFormat);
@@ -25,7 +30,12 @@ pub(super) struct EffectPipes {
 
 impl EffectPipes {
     pub fn new(d: &wgpu::Device) -> EffectPipes {
-        let mut entries = vec![uniform_entry(0), uniform_entry(1)];
+        // A surface is placed by what the pass is told, too.
+        let fx = wgpu::BindGroupLayoutEntry {
+            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+            ..uniform_entry(0)
+        };
+        let mut entries = vec![fx, uniform_entry(1)];
         entries.extend((0..INPUTS as u32).map(|i| tex_entry(i + 2)));
         EffectPipes {
             layout: d.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -300,14 +310,16 @@ impl Engine {
             self.stats.effect_passes += 1;
             run.waiting += 1;
             let target = full_view(&out);
-            let pipe = self.effect_pipe(d, p.entry, format);
-            draw(
-                &mut run.enc,
-                pipe,
-                &[&group],
-                &target,
-                wgpu::Color::TRANSPARENT,
-            );
+            match step.surface.as_ref().filter(|_| p.mesh.is_some()) {
+                Some(s) => self.laid(s, (d, p.entry, format), &group, &target, run),
+                None => draw(
+                    &mut run.enc,
+                    self.effect_pipe((d, p.entry, format), super::Vertex::Whole),
+                    &[&group],
+                    &target,
+                    wgpu::Color::TRANSPARENT,
+                ),
+            }
             made.push(Some((Held::Pooled(out), shrink)));
             for (_, t) in moments {
                 self.release(t);
@@ -320,6 +332,47 @@ impl Engine {
         }
         // The plan has no steps without passes.
         Ok(last.map_or_else(|| Held::Shared(source.clone()), |(t, _)| t))
+    }
+
+    /// Runs a pass on a surface. Around that there is nothing.
+    fn laid(
+        &mut self,
+        s: &Surface,
+        which: Shown,
+        group: &wgpu::BindGroup,
+        target: &wgpu::TextureView,
+        run: &mut Run<'_>,
+    ) {
+        if s.pieces.is_empty() {
+            clear_only(&mut run.enc, target, wgpu::Color::TRANSPARENT);
+            return;
+        }
+        let pieces: Vec<[f32; NUMBERS]> = s.pieces.iter().map(|p| p.numbers()).collect();
+        let desc = wgpu::util::BufferInitDescriptor {
+            label: Some("pieces of a surface"),
+            contents: bytemuck::cast_slice(pieces.as_flattened()),
+            usage: wgpu::BufferUsages::VERTEX,
+        };
+        let pieces = self.gpu.device.create_buffer_init(&desc);
+        let each = super::Vertex::Each(VS_SURFACE, NUMBERS as u32 / 4);
+        let pipe = self.effect_pipe(which, each);
+        let mut pass = run.enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("surface"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: target,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(pipe);
+        pass.set_bind_group(0, group, &[]);
+        pass.set_vertex_buffer(0, pieces.slice(..));
+        pass.draw(0..6 * s.steps * s.steps, 0..s.pieces.len() as u32);
     }
 
     /// Gives back what passes made that none after pass `i` reads: an effect of many would hold
@@ -406,9 +459,8 @@ impl Engine {
 
     fn effect_pipe(
         &mut self,
-        d: &'static Description,
-        entry: &'static str,
-        format: wgpu::TextureFormat,
+        (d, entry, format): Shown,
+        vertex: super::Vertex,
     ) -> &wgpu::RenderPipeline {
         let version = mish_effects::shader_version(d);
         let pipes = &mut self.effects;
@@ -419,7 +471,9 @@ impl Engine {
         pipes
             .made
             .entry((d.id, version, entry, format))
-            .or_insert_with(|| super::pipeline(device, &wgsl(d), entry, &[layout], format))
+            .or_insert_with(|| {
+                super::pipeline_on(device, &wgsl(d), (entry, vertex), &[layout], format)
+            })
     }
 }
 

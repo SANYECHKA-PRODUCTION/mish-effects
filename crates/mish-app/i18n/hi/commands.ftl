@@ -65,6 +65,7 @@ cmd-duplicate = डुप्लिकेट
 cmd-group-shapes = आकृतियों का समूह
 cmd-ungroup-shapes = आकृतियों का समूह हटाना
 cmd-mask-soft = मास्क की कोमलता
+cmd-mesh = जाली
 cmd-shapes-to-paths = पथ में बदलना
 cmd-text-to-shapes = टेक्स्ट से आकृतियाँ
 cmd-round-paths = बिंदुओं से वक्र

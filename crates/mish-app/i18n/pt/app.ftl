@@ -44,6 +44,13 @@ a11y-vertex = Vértice { $n } de { $name }
 a11y-vertex-in = Tangente de entrada do vértice { $n } de { $name }
 a11y-vertex-soft = Suavidade no vértice { $n } de { $name }
 a11y-vertex-out = Tangente de saída do vértice { $n } de { $name }
+a11y-mesh-node = Nó { $n } de { $name }
+a11y-mesh-left = Alça esquerda do nó { $n } de { $name }
+a11y-mesh-right = Alça direita do nó { $n } de { $name }
+a11y-mesh-up = Alça superior do nó { $n } de { $name }
+a11y-mesh-down = Alça inferior do nó { $n } de { $name }
+mesh-across = células na largura
+mesh-down = células na altura
 
 tip-unsaved = Alterações não salvas
 

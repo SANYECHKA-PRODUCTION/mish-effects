@@ -65,6 +65,7 @@ cmd-duplicate = 복제
 cmd-group-shapes = 모양 그룹화
 cmd-ungroup-shapes = 모양 그룹 해제
 cmd-mask-soft = 마스크 부드러움
+cmd-mesh = 메시
 cmd-shapes-to-paths = 패스로 변환
 cmd-text-to-shapes = 텍스트에서 모양 만들기
 cmd-round-paths = 점으로 그린 곡선

@@ -15,7 +15,7 @@ use mish_anim::eval::value_at;
 use mish_core::effect::Effect;
 use mish_core::value::Value;
 use mish_core::{Id, Layer, Time};
-use mish_effects::{Area, Clock, Input, Inside, Pass, Picture, Values, Way};
+use mish_effects::{Area, Clock, Input, Inside, Pass, Picture, Surface, Values, Way};
 use mish_vector::kurbo::{Affine, BezPath, Point};
 use std::sync::Arc;
 
@@ -76,6 +76,8 @@ pub struct Step {
     pub stroke: Option<Stroke>,
     /// What the pass that fills something fills.
     pub inside: Option<Shape>,
+    /// What the pass with a mesh draws on.
+    pub surface: Option<Surface>,
     /// What the pass that listens draws along.
     pub rail: Option<Rail>,
     /// What the pass that listens hears, all of it together.
@@ -495,9 +497,13 @@ impl Chain {
         let moments = moments.into_iter().chain(std::iter::repeat(Vec::new()));
         let sounds = sounds.into_iter().chain(std::iter::repeat(Vec::new()));
         let others = maps.zip(moments).zip(sounds);
+        let mut before = from;
         for ((v, rect), ((other, moments), sounds)) in
             self.values.iter().zip(&self.rects[1..]).zip(others)
         {
+            // Where the picture that it gets lies in the one that it makes.
+            let source = area_of([0, 1, 2, 3].map(|i| before[i] - rect[i % 2]));
+            before = *rect;
             let mut map = self.map;
             map[2] -= rect[0] as f64;
             map[5] -= rect[1] as f64;
@@ -514,6 +520,7 @@ impl Chain {
                 passes.push(Pass::new("fs_half"));
             }
             let (mut stroke, mut rail, mut inside) = (None, None, None);
+            let mut surface = None;
             let masks = paths.masks;
             for p in &mut passes {
                 if let Some(b) = &p.brush {
@@ -526,6 +533,11 @@ impl Chain {
                     };
                     p.shrink = p.shrink.max(own.1);
                     stroke = Some(own.0);
+                }
+                if let Some(m) = &p.mesh {
+                    let own = Surface::new(m, values.layer(), source);
+                    p.numbers[0] = own.steps as f32;
+                    surface = Some(own);
                 }
                 if let Some(i) = &p.inside {
                     inside = Some(Shape::new(i, map, masks));
@@ -568,6 +580,9 @@ impl Chain {
             if let Some(i) = &inside {
                 i.key(&mut k);
             }
+            for p in surface.iter().flat_map(|s| &s.pieces) {
+                k.f64s(&p.numbers().map(f64::from));
+            }
             for h in &sounds {
                 h.key(&mut k);
             }
@@ -605,6 +620,7 @@ impl Chain {
                 moments,
                 stroke,
                 inside,
+                surface,
                 rail,
                 sounds,
             });

@@ -44,6 +44,13 @@ a11y-vertex = { $name }, вершина { $n }
 a11y-vertex-in = { $name }, вхідна дотична вершини { $n }
 a11y-vertex-soft = { $name }, м’якість вершини { $n }
 a11y-vertex-out = { $name }, вихідна дотична вершини { $n }
+a11y-mesh-node = { $name }, вузол { $n }
+a11y-mesh-left = { $name }, ліва дотична вузла { $n }
+a11y-mesh-right = { $name }, права дотична вузла { $n }
+a11y-mesh-up = { $name }, верхня дотична вузла { $n }
+a11y-mesh-down = { $name }, нижня дотична вузла { $n }
+mesh-across = комірок завширшки
+mesh-down = комірок заввишки
 
 tip-unsaved = Незбережені зміни
 

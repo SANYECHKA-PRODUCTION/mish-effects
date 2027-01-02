@@ -31,6 +31,7 @@ mod live;
 mod marks;
 mod matte;
 mod median;
+mod mesh;
 mod modes;
 mod motion;
 mod noise;
@@ -42,6 +43,7 @@ mod shades;
 mod shutter;
 mod soft;
 mod sound;
+mod surface;
 mod time;
 mod tint;
 mod tones;
@@ -56,13 +58,16 @@ pub use flow::SHOWN;
 pub use flow::{BETWEEN, NEXT};
 pub use key::{COLOURS, shows_colours};
 pub use live::{replace_shader, shader_text, shader_version};
+pub use mesh::{mesh_of, params_of};
 pub use modes::MODE_NAMES;
 #[cfg(any(test, feature = "probe"))]
 pub use probe::PROBE;
 pub use shader::{FxU, INPUTS, InputU, param_block, wgsl, wgsl_with};
 pub use sound::{Along, Listen, RATE, Style};
+pub use surface::{NUMBERS, Piece, Surface, VS_SURFACE};
 pub use values::{Chosen, Clock, OUTLINE, Picture, Shape, Values};
 
+use mish_core::mesh::Mesh;
 use mish_core::property::{PropGroup, Property};
 use mish_core::value::{BezierPath, Value, ValueKind};
 use mish_core::{Id, Time};
@@ -115,12 +120,14 @@ pub static ALL: &[&Description] = &[
     &control::POINT,
     &control::SLIDER,
     &bend::BEND,
+    &mesh::BEZIER_WARP,
     &warp::BULGE,
     &warp::CORNER_PIN,
     &warp::DISPLACEMENT_MAP,
     &enlarge::ENLARGE,
     &warp::LENS_DISTORTION,
     &warp::MAGNIFY,
+    &mesh::MESH_WARP,
     &motion::MIRROR,
     &motion::MOTION_TILE,
     &motion::OFFSET,
@@ -288,6 +295,10 @@ pub enum ParamKind {
     /// points, a path whose tangents do not count. A new one changes nothing. The shader calls
     /// `along_<id>(x)`.
     Curve,
+    /// How the layer is pulled out of shape, a mesh in its pixels. A new one changes nothing and has
+    /// this many cells across and down. An effect has one at most; the shader does not see it, and a
+    /// pass draws on it with [`Pass::on`].
+    Mesh { cells: [u32; 2] },
     /// A place on a colour wheel, in percent of its radius from the middle: to the right and up.
     /// Red is on the right, and the hues go round against the clock. A `vec2<f32>` that is at
     /// most 1 long.
@@ -413,6 +424,7 @@ impl Param {
                 ValueKind::Enum
             }
             ParamKind::Curve => ValueKind::Path,
+            ParamKind::Mesh { .. } => ValueKind::Mesh,
             ParamKind::File
             | ParamKind::Names { .. }
             | ParamKind::ObjectSet
@@ -443,6 +455,7 @@ impl Param {
                 out_tangents: vec![[0.0; 2]; 2],
                 ..BezierPath::default()
             }),
+            ParamKind::Mesh { cells: [x, y] } => Value::Mesh(Mesh::even(x, y, size)),
             ParamKind::File | ParamKind::ObjectSet | ParamKind::Objects => {
                 Value::Text(String::new())
             }
@@ -594,6 +607,9 @@ pub struct Pass {
     /// Not the shader is run but this is filled, and it reads nothing: the picture has in red how
     /// much of each pixel is inside. An effect has one such pass at most.
     pub inside: Option<Inside>,
+    /// The shader is run on a [`Surface`] and not on the whole picture: this is where the cells of
+    /// the layer go. An effect has one such pass at most.
+    pub mesh: Option<Mesh>,
 }
 
 impl Pass {
@@ -609,6 +625,7 @@ impl Pass {
             brush: None,
             sound: None,
             inside: None,
+            mesh: None,
         }
     }
 
@@ -627,6 +644,15 @@ impl Pass {
             inputs: Vec::new(),
             inside: Some(inside),
             ..Pass::new("inside")
+        }
+    }
+
+    /// A pass that lays the source on a mesh, `shaders/surface.wgsl`.
+    pub fn on(mesh: Mesh) -> Pass {
+        Pass {
+            work: 8.0,
+            mesh: Some(mesh),
+            ..Pass::new("fs_surface")
         }
     }
 

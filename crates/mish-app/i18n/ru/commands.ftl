@@ -65,6 +65,7 @@ cmd-duplicate = Дублирование
 cmd-group-shapes = Группировка фигур
 cmd-ungroup-shapes = Разгруппировка фигур
 cmd-mask-soft = Растушёвка маски
+cmd-mesh = Сетка
 cmd-shapes-to-paths = Преобразование в контуры
 cmd-text-to-shapes = Фигуры из текста
 cmd-round-paths = Кривая по точкам

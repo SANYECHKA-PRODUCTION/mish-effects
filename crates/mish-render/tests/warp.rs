@@ -8,6 +8,7 @@ use common::{B, at, render_with, smooth};
 use mish_core::drawing::{Mask, MaskMode};
 use mish_core::effect::Effect;
 use mish_core::layer::{BlendMode, LayerKind};
+use mish_core::mesh::Mesh;
 use mish_core::project::BitDepth;
 use mish_core::property::{PropGroup, Property};
 use mish_core::value::BezierPath;
@@ -1168,4 +1169,160 @@ fn a_preview_is_bent_as_the_whole_is() {
     }
     let (b, c, _) = scene(&[("corner_pin", &[])]);
     assert_eq!(see(&mut e, &b, c, 1).1, plain, "a new corner pin");
+}
+
+/// A mesh pulled about, over the layer.
+fn pulled(across: u32, down: u32, far: f64) -> Mesh {
+    let mut m = Mesh::even(across, down, [f64::from(W), f64::from(H)]);
+    for (n, node) in m.nodes.iter_mut().enumerate() {
+        let k = n as f64;
+        node.at[0] += far * (k * 1.7).sin();
+        node.at[1] += far * (k * 2.3).cos();
+        let (sin, cos) = (0.5 * (k * 0.9).sin()).sin_cos();
+        for h in [
+            &mut node.left,
+            &mut node.right,
+            &mut node.up,
+            &mut node.down,
+        ] {
+            *h = [h[0] * cos - h[1] * sin, h[0] * sin + h[1] * cos];
+        }
+    }
+    m
+}
+
+/// Where a place of the frame comes from, found by going over the whole mesh. Nowhere if the mesh
+/// does not have it. A little around the layer it goes on.
+fn on_mesh(m: &Mesh) -> impl Fn(P) -> Option<P> + use<> {
+    let m = m.clone();
+    let cells = [f64::from(m.across), f64::from(m.down)];
+    let n = 24;
+    let part = move |i: i32, k: usize| cells[k] * (f64::from(i) * 1.2 / f64::from(n) - 0.1);
+    let all = (0..=n).flat_map(|j| (0..=n).map(move |i| (i, j)));
+    let known: Vec<(P, P)> = all
+        .map(|(i, j)| [part(i, 0), part(j, 1)])
+        .map(|on| (on, m.place(on).0))
+        .collect();
+    move |p| {
+        // The nearest of many places, then steps to where it is exactly.
+        let far = |at: P| (at[0] - p[0]).powi(2) + (at[1] - p[1]).powi(2);
+        let near = known.iter().min_by(|a, b| far(a.1).total_cmp(&far(b.1)));
+        let mut on = near?.0;
+        for _ in 0..12 {
+            let (at, [x, y]) = m.place(on);
+            if far(at) < 1e-18 {
+                return Some([
+                    on[0] / cells[0] * f64::from(W),
+                    on[1] / cells[1] * f64::from(H),
+                ]);
+            }
+            let d = [p[0] - at[0], p[1] - at[1]];
+            let whole = x[0] * y[1] - x[1] * y[0];
+            on = [
+                on[0] + (d[0] * y[1] - d[1] * y[0]) / whole,
+                on[1] + (x[0] * d[1] - x[1] * d[0]) / whole,
+            ];
+        }
+        None
+    }
+}
+
+#[test]
+fn a_mesh_takes_every_pixel_where_its_surface_goes() {
+    let Some(mut e) = common::engine() else {
+        return;
+    };
+    for (across, down, far) in [(1, 1, 9.0), (4, 3, 4.0), (9, 7, 1.5)] {
+        let m = pulled(across, down, far);
+        let own = [("mesh", Value::Mesh(m.clone()))];
+        let whole = on_mesh(&m);
+        // Where the picture gets smaller a pixel looks at a few places. Of those beyond the line to
+        // the next cell it knows the way there, but not how that cell is bent.
+        let inside = |p: P| {
+            let at = whole(p)?;
+            let cells = [f64::from(across), f64::from(down)];
+            let on = [
+                at[0] / f64::from(W) * cells[0],
+                at[1] / f64::from(H) * cells[1],
+            ];
+            let [x, y] = m.place(on).1;
+            let size = (x[0] * y[1] - x[1] * y[0]).abs();
+            // How much of a cell the pixels beside this one are away.
+            let far = [
+                (y[0].abs() + y[1].abs()) / size,
+                (x[0].abs() + x[1].abs()) / size,
+            ];
+            let beside = (0..2).any(|k| {
+                let line = on[k].round();
+                line > 0.0 && line < cells[k] && (on[k] - line).abs() < far[k]
+            });
+            Some(if beside { UNSURE } else { at })
+        };
+        check(&mut e, &[("mesh_warp", &own)], 0.002, inside);
+        check(&mut e, &[("mesh_warp", &own)], 0.03, &whole);
+    }
+    // Moved as a whole, also a part of a pixel, and turned around its corner.
+    let even = Mesh::even(3, 2, [f64::from(W), f64::from(H)]);
+    let (sin, cos) = 0.3f64.sin_cos();
+    for map in [
+        [1.0, 0.0, 10.25, 0.0, 1.0, -7.5],
+        [cos, -sin, 12.0, sin, cos, -4.0],
+        [0.3, 0.0, 20.0, 0.0, 0.4, 10.0],
+    ] {
+        let m = even.mapped(map);
+        let own = [("mesh", Value::Mesh(m.clone()))];
+        let whole = map[0] * map[4] - map[1] * map[3];
+        check(&mut e, &[("mesh_warp", &own)], 0.004, |[x, y]| {
+            let (x, y) = (x - map[2], y - map[5]);
+            Some([
+                (x * map[4] - y * map[1]) / whole,
+                (y * map[0] - x * map[3]) / whole,
+            ])
+        });
+    }
+}
+
+#[test]
+fn twelve_points_bend_the_layer() {
+    let Some(mut e) = common::engine() else {
+        return;
+    };
+    let (w, h) = (f64::from(W), f64::from(H));
+    let own = [
+        ("upper_left", Value::Vec2([-6.0, 5.0])),
+        ("upper_edge_left", Value::Vec2([w / 3.0, -14.0])),
+        ("upper_edge_right", Value::Vec2([w * 0.6, 12.0])),
+        ("right_edge_upper", Value::Vec2([w + 9.0, h * 0.4])),
+        ("lower_right", Value::Vec2([w - 5.0, h + 7.0])),
+        ("lower_edge_left", Value::Vec2([w * 0.3, h - 8.0])),
+        ("left_edge_lower", Value::Vec2([-11.0, h * 0.7])),
+    ];
+    let at = |id: &str, x: f64, y: f64| {
+        let set = own.iter().find(|(n, _)| *n == id).map(|(_, v)| v);
+        match set {
+            Some(Value::Vec2(p)) => *p,
+            _ => [w * x, h * y],
+        }
+    };
+    let (a, b) = (1.0 / 3.0, 2.0 / 3.0);
+    let corners = [
+        at("upper_left", 0.0, 0.0),
+        at("upper_right", 1.0, 0.0),
+        at("lower_left", 0.0, 1.0),
+        at("lower_right", 1.0, 1.0),
+    ];
+    let mut m = Mesh::even(1, 1, [w, h]);
+    let way = |from: P, to: P| [to[0] - from[0], to[1] - from[1]];
+    for (node, at) in m.nodes.iter_mut().zip(corners) {
+        node.at = at;
+    }
+    m.nodes[0].right = way(corners[0], at("upper_edge_left", a, 0.0));
+    m.nodes[1].left = way(corners[1], at("upper_edge_right", b, 0.0));
+    m.nodes[1].down = way(corners[1], at("right_edge_upper", 1.0, a));
+    m.nodes[3].up = way(corners[3], at("right_edge_lower", 1.0, b));
+    m.nodes[3].left = way(corners[3], at("lower_edge_right", b, 1.0));
+    m.nodes[2].right = way(corners[2], at("lower_edge_left", a, 1.0));
+    m.nodes[2].up = way(corners[2], at("left_edge_lower", 0.0, b));
+    m.nodes[0].down = way(corners[0], at("left_edge_upper", 0.0, a));
+    check(&mut e, &[("bezier_warp", &own)], 0.002, on_mesh(&m));
 }

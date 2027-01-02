@@ -44,6 +44,13 @@ a11y-vertex = { $name } 的顶点 { $n }
 a11y-vertex-in = { $name } 的顶点 { $n } 的传入切线
 a11y-vertex-soft = { $name } 的顶点 { $n } 的柔和度
 a11y-vertex-out = { $name } 的顶点 { $n } 的传出切线
+a11y-mesh-node = { $name } 的节点 { $n }
+a11y-mesh-left = { $name } 的节点 { $n } 的左手柄
+a11y-mesh-right = { $name } 的节点 { $n } 的右手柄
+a11y-mesh-up = { $name } 的节点 { $n } 的上手柄
+a11y-mesh-down = { $name } 的节点 { $n } 的下手柄
+mesh-across = 横向单元格数
+mesh-down = 纵向单元格数
 
 tip-unsaved = 未保存的更改
 

@@ -44,6 +44,13 @@ a11y-vertex = Sommet { $n } de { $name }
 a11y-vertex-in = Tangente entrante du sommet { $n } de { $name }
 a11y-vertex-soft = Douceur au sommet { $n } de { $name }
 a11y-vertex-out = Tangente sortante du sommet { $n } de { $name }
+a11y-mesh-node = Nœud { $n } de { $name }
+a11y-mesh-left = Poignée gauche du nœud { $n } de { $name }
+a11y-mesh-right = Poignée droite du nœud { $n } de { $name }
+a11y-mesh-up = Poignée supérieure du nœud { $n } de { $name }
+a11y-mesh-down = Poignée inférieure du nœud { $n } de { $name }
+mesh-across = cellules en largeur
+mesh-down = cellules en hauteur
 
 tip-unsaved = Modifications non enregistrées
 

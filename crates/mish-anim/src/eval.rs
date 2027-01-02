@@ -76,6 +76,15 @@ pub fn value_at(prop: &Property, t: Time) -> Value {
             }
             _ => k0.value.clone(),
         },
+        ValueKind::Mesh => match (&k0.value, &k1.value) {
+            (Value::Mesh(a), Value::Mesh(b)) => {
+                let (out, inn) = sides(prop, i, 0);
+                let f = curve::segment(0.0, 1.0, dur, x, out, inn);
+                // One with other cells has no nodes to go to: it takes over at its key.
+                Value::Mesh(a.between(b, f).unwrap_or_else(|| a.clone()))
+            }
+            _ => k0.value.clone(),
+        },
         ValueKind::Text | ValueKind::Enum | ValueKind::Layer | ValueKind::Mask => k0.value.clone(),
     }
 }
@@ -479,6 +488,7 @@ pub fn segment_length(prop: &Property, i: usize) -> f64 {
 mod tests {
     use super::*;
     use mish_core::Keyframe;
+    use mish_core::mesh::Mesh;
 
     #[test]
     fn speed_follows_the_segments() {
@@ -607,6 +617,46 @@ mod tests {
             let s = 1.0 - t;
             s * s * s * a + 3.0 * s * s * t * b + 3.0 * s * t * t * c + t * t * t * e
         })
+    }
+
+    #[test]
+    fn a_mesh_goes_from_key_to_key_with_all_its_nodes() {
+        let size = [300.0, 200.0];
+        let even = Mesh::even(2, 2, size);
+        let mut pulled = even.clone();
+        for (n, node) in pulled.nodes.iter_mut().enumerate() {
+            node.at[0] += 10.0 * n as f64;
+            node.down[1] -= n as f64;
+        }
+        let s = mish_core::time::FLICKS_PER_SECOND;
+        let mut p = Property::new(Value::Mesh(even.clone()));
+        for (t, m) in [(0, &even), (s, &pulled)] {
+            p.set_key(Keyframe::linear(Time(t), Value::Mesh(m.clone()), 1));
+        }
+        let want = even.between(&pulled, 0.25).expect("as many cells");
+        assert_eq!(value_at(&p, Time(s / 4)), Value::Mesh(want));
+        // The ease of the keys counts as it does for a number.
+        for k in &mut p.keys {
+            k.in_interp = Interp::Bezier;
+            k.out_interp = Interp::Bezier;
+            k.in_ease = vec![Ease::new(0.0, 0.6)];
+            k.out_ease = vec![Ease::new(0.0, 0.6)];
+        }
+        let mut number = p.clone();
+        number.kind = ValueKind::Scalar;
+        number.value = Value::Scalar(0.0);
+        for (k, v) in number.keys.iter_mut().zip([0.0, 1.0]) {
+            k.value = Value::Scalar(v);
+        }
+        let f = scalar_at(&number, Time(s / 4));
+        assert!(f < 0.2, "{f} is no ease");
+        let want = even.between(&pulled, f).expect("as many cells");
+        assert_eq!(value_at(&p, Time(s / 4)), Value::Mesh(want));
+        // With other cells there is no way from one to the other.
+        let other = Value::Mesh(Mesh::even(3, 2, size));
+        p.set_key(Keyframe::linear(Time(s), other.clone(), 1));
+        assert_eq!(value_at(&p, Time(s / 2)), Value::Mesh(even));
+        assert_eq!(value_at(&p, Time(s)), other);
     }
 
     #[test]

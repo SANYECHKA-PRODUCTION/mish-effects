@@ -65,6 +65,7 @@ cmd-duplicate = 複製
 cmd-group-shapes = シェイプをグループ化
 cmd-ungroup-shapes = グループを解除
 cmd-mask-soft = マスクの柔らかさ
+cmd-mesh = メッシュ
 cmd-shapes-to-paths = パスに変換
 cmd-text-to-shapes = テキストからシェイプを作成
 cmd-round-paths = 点による曲線

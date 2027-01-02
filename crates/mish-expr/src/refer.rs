@@ -205,7 +205,7 @@ pub fn link(
     };
     let numbers = is_number(kind);
     if !numbers || !is_number(other) {
-        let same = kind == other && kind != ValueKind::Gradient;
+        let same = kind == other && !matches!(kind, ValueKind::Gradient | ValueKind::Mesh);
         return (same || kind == ValueKind::Text && other == ValueKind::Scalar).then_some(name);
     }
     let wanted = wanted.max(1);

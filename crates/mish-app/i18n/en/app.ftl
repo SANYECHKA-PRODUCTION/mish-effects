@@ -44,6 +44,13 @@ a11y-vertex = Vertex { $n } of { $name }
 a11y-vertex-in = Incoming tangent of vertex { $n } of { $name }
 a11y-vertex-soft = Softness at vertex { $n } of { $name }
 a11y-vertex-out = Outgoing tangent of vertex { $n } of { $name }
+a11y-mesh-node = Node { $n } of { $name }
+a11y-mesh-left = Left handle of node { $n } of { $name }
+a11y-mesh-right = Right handle of node { $n } of { $name }
+a11y-mesh-up = Upper handle of node { $n } of { $name }
+a11y-mesh-down = Lower handle of node { $n } of { $name }
+mesh-across = cells across
+mesh-down = cells down
 
 tip-unsaved = Unsaved changes
 

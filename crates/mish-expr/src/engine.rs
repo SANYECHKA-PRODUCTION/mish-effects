@@ -729,7 +729,9 @@ fn to_js<'js>(ctx: &Ctx<'js>, v: &Value, dims: usize) -> rquickjs::Result<Js<'js
             o.set("c", p.closed)?;
             o.into_js(ctx)
         }
-        Value::Gradient(_) | Value::Layer(_) | Value::Mask(_) => Ok(Js::new_null(ctx.clone())),
+        Value::Gradient(_) | Value::Mesh(_) | Value::Layer(_) | Value::Mask(_) => {
+            Ok(Js::new_null(ctx.clone()))
+        }
     }
 }
 
@@ -971,6 +973,7 @@ fn from_js(st: &mut State, h: usize, t: Time, v: &Js<'_>) -> Result<Value, Strin
             }
         }
         ValueKind::Gradient => return Err("gradients have no expressions".into()),
+        ValueKind::Mesh => return Err("meshes have no expressions".into()),
         _ => return from_numbers(&f, t, numbers(v).as_deref()),
     };
     if value.is_valid() {

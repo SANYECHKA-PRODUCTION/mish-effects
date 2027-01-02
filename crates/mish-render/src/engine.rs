@@ -550,10 +550,30 @@ fn layouts(d: &wgpu::Device) -> Layouts {
     }
 }
 
+/// What a pass is run on.
+#[derive(Clone, Copy)]
+enum Vertex {
+    /// The whole picture.
+    Whole,
+    /// Triangles that this function places, for each of a list of things that have so many
+    /// `vec4<f32>`.
+    Each(&'static str, u32),
+}
+
 fn pipeline(
     d: &wgpu::Device,
     source: &str,
     entry: &str,
+    layouts: &[&wgpu::BindGroupLayout],
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    pipeline_on(d, source, (entry, Vertex::Whole), layouts, format)
+}
+
+fn pipeline_on(
+    d: &wgpu::Device,
+    source: &str,
+    (entry, on): (&str, Vertex),
     layouts: &[&wgpu::BindGroupLayout],
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
@@ -568,14 +588,36 @@ fn pipeline(
         immediate_size: 0,
     });
     let half = f64::from(u8::from(format == wgpu::TextureFormat::Rgba16Float));
+    let count = match on {
+        Vertex::Whole => 0,
+        Vertex::Each(_, n) => n,
+    };
+    let attributes: Vec<_> = (0..count)
+        .map(|i| wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 16 * u64::from(i),
+            shader_location: i,
+        })
+        .collect();
+    let each = [Some(wgpu::VertexBufferLayout {
+        array_stride: 16 * u64::from(count),
+        step_mode: wgpu::VertexStepMode::Instance,
+        attributes: &attributes,
+    })];
     d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(entry),
         layout: Some(&pl),
         vertex: wgpu::VertexState {
             module: &module,
-            entry_point: Some("vs_fullscreen"),
+            entry_point: Some(match on {
+                Vertex::Whole => "vs_fullscreen",
+                Vertex::Each(function, _) => function,
+            }),
             compilation_options: Default::default(),
-            buffers: &[],
+            buffers: match on {
+                Vertex::Whole => &[],
+                Vertex::Each(..) => &each,
+            },
         },
         fragment: Some(wgpu::FragmentState {
             module: &module,

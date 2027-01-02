@@ -44,6 +44,13 @@ a11y-vertex = Vertice { $n } di { $name }
 a11y-vertex-in = Tangente in entrata del vertice { $n } di { $name }
 a11y-vertex-soft = Morbidezza al vertice { $n } di { $name }
 a11y-vertex-out = Tangente in uscita del vertice { $n } di { $name }
+a11y-mesh-node = Nodo { $n } di { $name }
+a11y-mesh-left = Maniglia sinistra del nodo { $n } di { $name }
+a11y-mesh-right = Maniglia destra del nodo { $n } di { $name }
+a11y-mesh-up = Maniglia superiore del nodo { $n } di { $name }
+a11y-mesh-down = Maniglia inferiore del nodo { $n } di { $name }
+mesh-across = celle in larghezza
+mesh-down = celle in altezza
 
 tip-unsaved = Modifiche non salvate
 

@@ -345,7 +345,7 @@ fn schema_1_is_read_with_defaults() {
     assert!(!c.settings.motion_blur.enabled);
     assert!(c.layers.values().all(|l| l.blend_mode == mish_core::layer::BlendMode::Normal && l.track_matte.is_none()));
     let again = to_bytes(&p, Path::new("/")).expect("encode");
-    assert!(String::from_utf8_lossy(&again).starts_with("{\n  \"schema\": 23,"));
+    assert!(String::from_utf8_lossy(&again).starts_with("{\n  \"schema\": 24,"));
 }
 
 #[test]
@@ -369,14 +369,14 @@ fn schema_2_footage_gets_the_new_fields() {
     assert!(f.meta.is_none());
     let again = to_bytes(&p, base).expect("encode");
     let text = String::from_utf8_lossy(&again);
-    assert!(text.starts_with("{\n  \"schema\": 23,"));
+    assert!(text.starts_with("{\n  \"schema\": 24,"));
     assert!(text.contains("\"path\": \"media/plate.mov\""), "{text}");
 }
 
 #[test]
 fn schema_3_has_no_guides_and_schema_4_keeps_them() {
     let text = include_str!("../../../examples/hello.mish").replacen(
-        "\"schema\": 23,",
+        "\"schema\": 24,",
         "\"schema\": 3,",
         1,
     );
@@ -445,7 +445,7 @@ fn schemas_18_and_19_keep_the_switches_that_blend_frames() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/effects.mish");
     let base = mish_project::base_dir(&path);
     let old = std::fs::read_to_string(&path).expect("read");
-    let old = old.replacen("\"schema\": 23", "\"schema\": 17", 1);
+    let old = old.replacen("\"schema\": 24", "\"schema\": 17", 1);
     let mut doc = Doc::new(from_bytes(old.as_bytes(), &base).expect("schema 17 loads"));
     let (comp, _, c) = doc
         .project()
@@ -862,7 +862,7 @@ fn schema_13_keeps_how_letters_are_set() {
     use mish_core::property::path;
     use mish_core::{Command, Keyframe, Property, Time};
     let now = include_str!("../../../examples/text.mish");
-    let older = now.replacen("\"schema\": 23", "\"schema\": 12", 1);
+    let older = now.replacen("\"schema\": 24", "\"schema\": 12", 1);
     let load = |text: &str| from_bytes(text.as_bytes(), Path::new("/"));
     let p = load(now).expect("loads");
     assert_eq!(load(&older).expect("schema 12"), p);
@@ -1104,6 +1104,49 @@ fn schema_17_keeps_the_mask_that_an_effect_names() {
     assert_eq!(back, *doc.project());
     let l = &back.comp(comp).expect("comp").layers[&layer];
     assert_eq!(l.props.get(&Effect::prop(effect.id, "mask")), Some(&prop));
+}
+
+#[test]
+fn schema_24_keeps_a_mesh_and_refuses_half_of_one() {
+    use mish_core::effect::Effect;
+    use mish_core::mesh::Mesh;
+    use mish_core::property::PropGroup;
+    use mish_core::{Command, Keyframe, LayerRef, Property, Time};
+    let p = load(&example("masks.mish")).expect("loads");
+    let (comp, _, c) = p.comps().next().expect("a composition");
+    let at = LayerRef {
+        comp,
+        layer: *c.layers.keys().next().expect("a layer"),
+    };
+    let effect = Effect::new(p.peek_id(), "mesh_warp");
+    let even = Mesh::even(3, 2, [640.0, 360.0]);
+    let mut pulled = even.clone();
+    pulled.nodes[5].at = [0.1, -20.25];
+    pulled.nodes[5].left = [1.0 / 3.0, 7.0];
+    let mut prop = Property::new(Value::Mesh(even.clone()));
+    prop.set_key(Keyframe::linear(Time(0), Value::Mesh(even), 1));
+    prop.set_key(Keyframe::linear(Time(5), Value::Mesh(pulled), 1));
+    let mut props = PropGroup::default();
+    props.insert(&["mesh".to_owned()], prop.clone());
+    let mut doc = Doc::new(p);
+    doc.apply(Command::AddEffect {
+        at,
+        index: 0,
+        effect: effect.clone(),
+        props,
+    })
+    .expect("applies");
+    let bytes = to_bytes(doc.project(), Path::new("/")).expect("encode");
+    let back = from_bytes(&bytes, Path::new("/")).expect("loads");
+    assert_eq!(back, *doc.project());
+    let l = &back.comp(comp).expect("comp").layers[&at.layer];
+    assert_eq!(l.props.get(&Effect::prop(effect.id, "mesh")), Some(&prop));
+    // A mesh with fewer nodes than its cells have would be read past its end.
+    let text = String::from_utf8(bytes).expect("text");
+    assert!(text.contains("\"type\": \"mesh\""));
+    let short = text.replacen("\"across\": 3", "\"across\": 4", 1);
+    let e = from_bytes(short.as_bytes(), Path::new("/")).expect_err("not a mesh");
+    assert!(matches!(e, LoadError::Invalid(_)), "{e}");
 }
 
 #[test]
