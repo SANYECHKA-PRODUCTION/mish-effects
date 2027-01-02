@@ -159,6 +159,12 @@ status-collect-missing = { $n ->
        *[other] No se encontraron { $n } archivos
     }
 status-collect-stopped = Copia detenida, la carpeta nueva se ha eliminado
+status-proxy = Creando proxies: { $percent } %
+status-proxy-more = en espera: { $n }
+status-proxy-made = { $name } se muestra ahora desde su proxy. El procesado se hace desde el propio archivo
+status-proxy-lost = Fotogramas que no se pudieron leer: { $n }
+status-proxy-stopped = Creación de proxies detenida, el inacabado se ha eliminado
+status-proxy-failed = No se pudo crear el proxy de { $name }: { $why }
 status-collect-failed = No se reunió el proyecto: { $why }
 
 # Why something did not work: put after a colon, so without a capital and a full stop.

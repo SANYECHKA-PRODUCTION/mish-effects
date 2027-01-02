@@ -135,6 +135,12 @@ status-collecting = ファイルをコピー中：{ $percent } %
 status-collected = { $n } 個のファイルをコピーしました、{ $size }：{ $path }
 status-collect-missing = { $n } 個のファイルが見つかりませんでした
 status-collect-stopped = コピーを停止し、新しいフォルダーを削除しました
+status-proxy = プロキシを作成中：{ $percent } %
+status-proxy-more = 待機中：{ $n }
+status-proxy-made = { $name } をプロキシで表示しています。レンダリングには元のファイルを使います
+status-proxy-lost = 読み込めなかったフレーム：{ $n }
+status-proxy-stopped = プロキシの作成を停止し、未完成のものを削除しました
+status-proxy-failed = { $name } のプロキシを作成できませんでした：{ $why }
 status-collect-failed = プロジェクトを収集できませんでした：{ $why }
 
 # Why something did not work: put after a colon, so without a capital and a full stop.
