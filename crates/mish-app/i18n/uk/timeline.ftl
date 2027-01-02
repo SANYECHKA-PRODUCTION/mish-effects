@@ -54,6 +54,9 @@ adjustment-default-name = Коригувальний шар { $n }
 
 solid-default-name = Суцільний { $n }
 shape-default-name = Шар фігури { $n }
+paint-layer-name = Малюнок { $n }
+paint-brush = Пензель
+paint-eraser = Гумка
 shape-numbered = { $name } { $n }
 shape-group = Група
 shape-rectangle = Прямокутник

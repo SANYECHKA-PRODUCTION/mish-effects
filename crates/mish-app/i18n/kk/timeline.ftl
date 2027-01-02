@@ -44,6 +44,9 @@ adjustment-default-name = Түзету қабаты { $n }
 
 solid-default-name = Тұтас түс { $n }
 shape-default-name = Фигура қабаты { $n }
+paint-layer-name = Сурет { $n }
+paint-brush = Қылқалам
+paint-eraser = Өшіргіш
 shape-numbered = { $name } { $n }
 shape-group = Топ
 shape-rectangle = Тіктөртбұрыш

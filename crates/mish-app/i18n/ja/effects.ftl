@@ -1039,6 +1039,12 @@ effect-numbers-blend-alone = レイヤーなしで
 effect-numbers-blend-reveal = レイヤーを現す
 effect-numbers-amount = 量
 
+effect-paint = ペイント
+effect-paint-blend = 描き方
+effect-paint-blend-over = レイヤーの上に
+effect-paint-blend-inside = レイヤーのある所だけ
+effect-paint-blend-alone = レイヤーなしで
+
 effect-timecode = タイムコード
 effect-timecode-format = 形式
 effect-timecode-format-timecode = タイムコード

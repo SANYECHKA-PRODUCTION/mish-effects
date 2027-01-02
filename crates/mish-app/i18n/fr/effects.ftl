@@ -1040,6 +1040,12 @@ effect-numbers-blend-alone = Sans le calque
 effect-numbers-blend-reveal = Révèle le calque
 effect-numbers-amount = Quantité
 
+effect-paint = Peinture
+effect-paint-blend = Dessiner
+effect-paint-blend-over = Par-dessus le calque
+effect-paint-blend-inside = Là où est le calque
+effect-paint-blend-alone = Sans le calque
+
 effect-timecode = Code temporel
 effect-timecode-format = Format
 effect-timecode-format-timecode = Code temporel

@@ -69,8 +69,19 @@ impl MishApp {
             | Action::ToolEllipse
             | Action::ToolPolygon
             | Action::ToolStar
+            | Action::ToolBrush
+            | Action::ToolEraser
             | Action::ToolText => {
                 self.drawing.take(Tool::of(a).unwrap_or_default());
+            }
+            Action::BrushLarger
+            | Action::BrushSmaller
+            | Action::BrushSofter
+            | Action::BrushHarder => {
+                let tool = self.drawing.tool();
+                if let Some(tip) = self.drawing.paint.tip(tool) {
+                    tip.step(a);
+                }
             }
             Action::Precompose => self.precompose_dialog(),
             Action::StretchLayer => self.stretch_dialog(),
@@ -297,8 +308,14 @@ impl MishApp {
             | Action::ToolEllipse
             | Action::ToolPolygon
             | Action::ToolStar
+            | Action::ToolBrush
+            | Action::ToolEraser
             | Action::ToolText
             | Action::NewNull => self.comp_info().is_some(),
+            Action::BrushLarger
+            | Action::BrushSmaller
+            | Action::BrushSofter
+            | Action::BrushHarder => self.drawing.tool().paints(),
             Action::NewMask => self.mask_place().is_some(),
             Action::FindEffect => self.comp_info().is_some(),
             Action::SavePreset => self.can_save_preset(),

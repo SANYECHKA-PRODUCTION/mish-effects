@@ -3,7 +3,8 @@
 //! selected layers with their vertices and tangents.
 //!
 //! On a layer with a picture the tools draw masks; on a shape layer they draw shapes, and
-//! where nothing is selected a new shape layer. The text tool always makes layers of its own.
+//! where nothing is selected a new shape layer. The text tool always makes layers of its own. The
+//! brush and the eraser leave strokes on a layer with a picture, or on a new one.
 //! A drag is one step to undo.
 
 use crate::actions::{Action, Keymap};
@@ -25,6 +26,7 @@ pub mod convert;
 pub mod edit;
 mod figure;
 pub mod frame;
+pub mod paint;
 mod paths;
 mod pen;
 pub mod soft;
@@ -48,19 +50,28 @@ pub enum Tool {
     Ellipse,
     Polygon,
     Star,
+    Brush,
+    Eraser,
     Text,
 }
 
 impl Tool {
-    const ALL: [Tool; 7] = [
+    const ALL: [Tool; 9] = [
         Tool::Select,
         Tool::Pen,
         Tool::Rectangle,
         Tool::Ellipse,
         Tool::Polygon,
         Tool::Star,
+        Tool::Brush,
+        Tool::Eraser,
         Tool::Text,
     ];
+
+    /// Those that leave strokes.
+    pub fn paints(self) -> bool {
+        matches!(self, Tool::Brush | Tool::Eraser)
+    }
 
     pub fn action(self) -> Action {
         match self {
@@ -70,6 +81,8 @@ impl Tool {
             Tool::Ellipse => Action::ToolEllipse,
             Tool::Polygon => Action::ToolPolygon,
             Tool::Star => Action::ToolStar,
+            Tool::Brush => Action::ToolBrush,
+            Tool::Eraser => Action::ToolEraser,
             Tool::Text => Action::ToolText,
         }
     }
@@ -87,6 +100,8 @@ impl Tool {
             Tool::Ellipse => Icon::Ellipse,
             Tool::Polygon => Icon::Polygon,
             Tool::Star => Icon::Star,
+            Tool::Brush => Icon::Brush,
+            Tool::Eraser => Icon::Eraser,
             Tool::Text => Icon::Text,
         }
     }
@@ -99,6 +114,7 @@ pub struct Drawing {
     /// Enter and Escape are for the tool: no window, menu or text has them in this frame.
     pub keys: bool,
     pub style: Style,
+    pub paint: paint::Paint,
     /// The pen draws curves by their vertices alone.
     pub round: bool,
     /// The open path that the pen goes on with.
@@ -120,6 +136,8 @@ enum Grab {
     Feather(soft::Pull),
     Text(text::Draw),
     TextBox(Box<text::Pull>),
+    Paint(paint::Stroking),
+    Resize(paint::Resize),
 }
 
 impl Drawing {
@@ -193,6 +211,7 @@ impl Handles<'_> {
                 let own = mish_render::vector::shape_space(l, s, layer_time(l, self.t))?;
                 Some(world * own)
             }
+            Item::Stroke(..) => Some(world),
             // These have no path.
             Item::Effect(_) | Item::Animator(_) => None,
         }
@@ -243,6 +262,7 @@ pub fn input(ui: &mut Ui, area: &Response, h: &mut Handles<'_>) -> bool {
         Tool::Select => paths::take(ui, area, h),
         Tool::Pen => pen::input(ui, area, h),
         Tool::Text => text::input(ui, area, h),
+        Tool::Brush | Tool::Eraser => paint::input(ui, area, h, tool),
         _ => figure::input(ui, area, h, tool),
     };
     // A drag goes on until the button is up; the last move can come together with that.
@@ -265,6 +285,8 @@ pub fn input(ui: &mut Ui, area: &Response, h: &mut Handles<'_>) -> bool {
                 Grab::Feather(f) => soft::pull(h, f, q),
                 Grab::Text(d) => text::draw(h, d, q, m),
                 Grab::TextBox(p) => text::pull(h, p, q),
+                Grab::Paint(s) => paint::drag(ui, h, s),
+                Grab::Resize(r) => paint::resize(h, r, q),
             }
         }
         if down {
@@ -282,6 +304,9 @@ pub fn show(ui: &mut Ui, area: &Response, h: &mut Handles<'_>) {
     paths::show(ui, h);
     if h.drawing.tool == Tool::Pen {
         pen::preview(ui, area, h);
+    }
+    if h.drawing.tool.paints() {
+        paint::ring(ui, area, h);
     }
 }
 
@@ -327,13 +352,22 @@ pub fn strip(
         }
     }
     ui.add_space(6.0);
+    if d.tool == Tool::Brush {
+        let what = (tr("prop-color"), tr("tool-paint"));
+        let color = &mut d.paint.color;
+        paint_button(ui, what, true, None, color, None, encoded);
+    }
+    if let Some(tip) = d.paint.tip(d.tool) {
+        paint::tip_button(ui, tip);
+        return out;
+    }
     let style = &mut d.style;
     let what = (tr("shape-fill"), tr("tool-fill"));
     paint_button(
         ui,
         what,
         true,
-        &mut style.fill,
+        Some(&mut style.fill),
         &mut style.fill_color,
         None,
         encoded,
@@ -344,7 +378,7 @@ pub fn strip(
         ui,
         what,
         false,
-        &mut style.stroke,
+        Some(&mut style.stroke),
         &mut style.stroke_color,
         width,
         encoded,
@@ -352,12 +386,13 @@ pub fn strip(
     out
 }
 
-/// How new shapes are filled or outlined: a chip with the colour, and a window under it.
+/// How new shapes are filled or outlined, or the colour of the brush: a chip with the colour, and a
+/// window under it. `on` if there may be none.
 fn paint_button(
     ui: &mut Ui,
     (name, tip): (&str, &str),
     solid: bool,
-    on: &mut bool,
+    mut on: Option<&mut bool>,
     color: &mut [f64; 4],
     width: Option<&mut f64>,
     encoded: bool,
@@ -369,7 +404,7 @@ fn paint_button(
     }
     let chip = Rect::from_center_size(r.center(), Vec2::splat(14.0));
     let shown = crate::colour::on_screen(*color, encoded);
-    if !*on {
+    if on.as_ref().is_some_and(|on| !**on) {
         let line = Stroke::new(1.0, p.text_faint);
         let inside = egui::StrokeKind::Inside;
         ui.painter()
@@ -389,7 +424,10 @@ fn paint_button(
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             ui.horizontal(|ui| {
-                ui.check(on, name);
+                match &mut on {
+                    Some(on) => drop(ui.check(on, name)),
+                    None => drop(ui.label(name)),
+                }
                 if let Some(width) = width {
                     let label = tr("prop-stroke-width");
                     let fmt = crate::properties::format_of("prop-stroke-width");
@@ -404,7 +442,9 @@ fn paint_button(
             let id = egui::Id::unique(("tool_color", solid));
             if let Some(c) = crate::colour::picker(ui, id, *color, encoded, true) {
                 *color = c;
-                *on = true;
+                if let Some(on) = on {
+                    *on = true;
+                }
             }
         });
 }

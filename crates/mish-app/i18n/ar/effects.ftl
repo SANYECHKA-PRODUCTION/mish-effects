@@ -1039,6 +1039,12 @@ effect-numbers-blend-alone = بدون الطبقة
 effect-numbers-blend-reveal = يُظهر الطبقة
 effect-numbers-amount = المقدار
 
+effect-paint = رسم بالفرشاة
+effect-paint-blend = طريقة الرسم
+effect-paint-blend-over = فوق الطبقة
+effect-paint-blend-inside = حيث توجد الطبقة فقط
+effect-paint-blend-alone = بدون الطبقة
+
 effect-timecode = رمز الوقت
 effect-timecode-format = التنسيق
 effect-timecode-format-timecode = رمز الوقت

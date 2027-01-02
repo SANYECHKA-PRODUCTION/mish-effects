@@ -1041,6 +1041,12 @@ effect-numbers-blend-alone = Без слоя
 effect-numbers-blend-reveal = Проявляет слой
 effect-numbers-amount = Сила
 
+effect-paint = Рисование кистью
+effect-paint-blend = Рисовать
+effect-paint-blend-over = Поверх слоя
+effect-paint-blend-inside = Только на слое
+effect-paint-blend-alone = Без слоя
+
 effect-timecode = Таймкод
 effect-timecode-format = Формат
 effect-timecode-format-timecode = Таймкод

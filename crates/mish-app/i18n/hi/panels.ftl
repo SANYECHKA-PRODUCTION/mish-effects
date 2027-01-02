@@ -184,6 +184,7 @@ prop-contents = सामग्री
 prop-path = पथ
 prop-path-vertices = { $n } शीर्ष
 prop-feather = फ़ेदर
+prop-softness = कोमलता
 prop-expansion = विस्तार
 prop-size = आकार
 prop-roundness = गोलाई

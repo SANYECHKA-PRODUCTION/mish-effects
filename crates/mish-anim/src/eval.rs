@@ -224,6 +224,8 @@ fn by_length(a: &BezierPath, b: &BezierPath) -> [BezierPath; 2] {
     }
     [0, 1].map(|k| {
         let (line, mut out) = (&lines[k], [a, b][k].clone());
+        // Its tangents are its own then, as in `with_vertices`.
+        out.round.clear();
         // From the end, so that the segments before keep their numbers.
         let (mut i, mut end) = (count[k], 1.0);
         for (own, at) in places[k].iter().rev() {

@@ -116,6 +116,10 @@ impl TimelineState {
         let group = match item {
             Item::Mask(_) => "prop-masks",
             Item::Effect(_) => "prop-effects",
+            Item::Stroke(effect, _) => {
+                self.open.insert((layer, Item::Effect(effect)));
+                "prop-effects"
+            }
             Item::Animator(id) => {
                 if let Some((a, _)) = drawing::selector(l, id) {
                     self.open.insert((layer, Item::Animator(a.id)));
@@ -309,7 +313,7 @@ pub(super) fn item_ui(
 
     let mask = match item {
         Item::Mask(m) => drawing::mask(l, m),
-        Item::Shape(_) | Item::Effect(_) | Item::Animator(_) => None,
+        _ => None,
     };
     let shown = items::is_on(l, item);
     // In the columns that the switches of layers are in.
@@ -714,7 +718,12 @@ pub(super) fn add_ui(
 /// A mask or a shape and everything in it.
 pub(super) fn inside(l: &Layer, item: Item) -> BTreeSet<Item> {
     match item {
-        Item::Mask(_) | Item::Effect(_) => [item].into(),
+        Item::Mask(_) | Item::Stroke(..) => [item].into(),
+        Item::Effect(id) => {
+            let all = drawing::effect(l, id).into_iter().flat_map(|e| &e.strokes);
+            let strokes = all.map(|s| Item::Stroke(id, s.id));
+            strokes.chain([item]).collect()
+        }
         Item::Animator(id) => match drawing::animator(l, id) {
             Some(a) => a.ids().map(Item::Animator).collect(),
             None => [item].into(),
@@ -732,6 +741,8 @@ pub(super) enum Place {
     Mask(usize),
     Shape(Option<Id>, usize),
     Effect(usize),
+    /// In this effect.
+    Stroke(Id, usize),
     Animator(usize),
 }
 
@@ -759,6 +770,11 @@ pub(super) fn place_at(
         RowKind::Prop(i) => (Item::of(&props.get(*i)?.1)?, false),
         _ => return None,
     };
+    // To an effect the strokes of another are a part of that.
+    let (over, on_head) = match (item, over) {
+        (Item::Effect(_), Item::Stroke(effect, _)) => (Item::Effect(effect), false),
+        _ => (over, on_head),
+    };
     let head = |r: &RowItem| r.layer == layer && r.kind == RowKind::Item(over);
     let first = rows.iter().position(head)?;
     let depth = rows[first].depth;
@@ -776,6 +792,11 @@ pub(super) fn place_at(
         (Item::Effect(_), Item::Effect(e)) => {
             let i = l.effects.iter().position(|x| x.id == e)?;
             Some((Place::Effect(i + usize::from(!above)), mark))
+        }
+        (Item::Stroke(from, _), Item::Stroke(of, s)) if from == of => {
+            let mut all = drawing::effect(l, of)?.strokes.iter();
+            let i = all.position(|x| x.id == s)?;
+            Some((Place::Stroke(of, i + usize::from(!above)), mark))
         }
         (Item::Animator(moved), Item::Animator(a)) => {
             // Selectors change places with the keys, and are no place for an animator.
@@ -888,6 +909,10 @@ pub(super) fn items_drag(
         Place::Effect(i) => {
             let moves = drawing::move_effects(cx.at(layer), l, &chosen, i);
             ("cmd-effect", moves)
+        }
+        Place::Stroke(effect, i) => {
+            let moves = drawing::move_strokes(cx.at(layer), l, &chosen, effect, i);
+            ("cmd-stroke", moves)
         }
         Place::Animator(i) => {
             let moves = drawing::move_animators(cx.at(layer), l, &chosen, i);

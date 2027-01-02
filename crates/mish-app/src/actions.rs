@@ -271,7 +271,13 @@ actions! {
     ToolEllipse = "tool.ellipse", Tools, "tool-ellipse";
     ToolPolygon = "tool.polygon", Tools, "tool-polygon";
     ToolStar = "tool.star", Tools, "tool-star";
+    ToolBrush = "tool.brush", Tools, "tool-brush";
+    ToolEraser = "tool.eraser", Tools, "tool-eraser";
     ToolText = "tool.text", Tools, "tool-text";
+    BrushLarger = "brush.larger", Tools, "action-brush-larger";
+    BrushSmaller = "brush.smaller", Tools, "action-brush-smaller";
+    BrushSofter = "brush.softer", Tools, "action-brush-softer";
+    BrushHarder = "brush.harder", Tools, "action-brush-harder";
     NewText = "layer.new-text", Layer, "action-new-text";
     NewSolid = "layer.new-solid", Layer, "action-new-solid";
     NewAdjustment = "layer.new-adjustment", Layer, "action-new-adjustment";
@@ -499,7 +505,13 @@ impl Action {
             Action::ToolEllipse => keys![Chord::key(O)],
             Action::ToolPolygon => keys![Chord::key(Y)],
             Action::ToolStar => keys![Chord::key(S)],
+            Action::ToolBrush => keys![Chord::key(B)],
+            Action::ToolEraser => keys![Chord::key(X)],
             Action::ToolText => keys![Chord::key(T)],
+            Action::BrushLarger => keys![Chord::key(Equals)],
+            Action::BrushSmaller => keys![Chord::key(Minus)],
+            Action::BrushSofter => keys![Chord::key(Equals).shift()],
+            Action::BrushHarder => keys![Chord::key(Minus).shift()],
             // Layers: the primary key and Alt with the first letter, T for text, S for solid,
             // A for adjustment, E for an empty one, F for a figure, M for a mask.
             Action::NewShape => keys![Chord::primary(F).alt()],

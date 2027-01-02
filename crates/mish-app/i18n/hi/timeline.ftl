@@ -44,6 +44,9 @@ adjustment-default-name = समायोजन लेयर { $n }
 
 solid-default-name = ठोस { $n }
 shape-default-name = आकृति लेयर { $n }
+paint-layer-name = चित्र { $n }
+paint-brush = ब्रश
+paint-eraser = रबर
 shape-numbered = { $name } { $n }
 shape-group = समूह
 shape-rectangle = आयत

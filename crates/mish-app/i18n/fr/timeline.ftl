@@ -50,6 +50,9 @@ adjustment-default-name = Calque d’effets { $n }
 
 solid-default-name = Uni { $n }
 shape-default-name = Calque de forme { $n }
+paint-layer-name = Peinture { $n }
+paint-brush = Pinceau
+paint-eraser = Gomme
 shape-numbered = { $name } { $n }
 shape-group = Groupe
 shape-rectangle = Rectangle

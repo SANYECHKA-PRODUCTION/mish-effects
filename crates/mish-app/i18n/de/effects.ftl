@@ -1040,6 +1040,12 @@ effect-numbers-blend-alone = Ohne die Ebene
 effect-numbers-blend-reveal = Deckt die Ebene auf
 effect-numbers-amount = Stärke
 
+effect-paint = Malen
+effect-paint-blend = Zeichnen
+effect-paint-blend-over = Über der Ebene
+effect-paint-blend-inside = Nur auf der Ebene
+effect-paint-blend-alone = Ohne die Ebene
+
 effect-timecode = Timecode
 effect-timecode-format = Format
 effect-timecode-format-timecode = Timecode

@@ -40,17 +40,36 @@ pub(super) struct Shown {
 }
 
 /// The paths of the selected layers: of the selected masks and shapes, or of all if none is.
-/// Masks that are not selected are still seen.
+/// Masks that are not selected are still seen. Of strokes, of which there may be hundreds, only those
+/// that are selected, and none while more are painted.
 pub(super) fn shown(h: &Handles<'_>) -> Vec<Shown> {
     let screen = h.to_screen();
     let mut out = Vec::new();
     for (id, l) in h.drawn.layers_in_order() {
-        if !h.st.selected.contains(&id) || l.masks.is_empty() && l.shapes.is_empty() {
+        let chosen = h.st.items_of(id, l);
+        if !h.st.selected.contains(&id)
+            || chosen.is_empty() && l.masks.is_empty() && l.shapes.is_empty()
+        {
             continue;
         }
         let tau = layer_time(l, h.t);
         let world = affine(&h.world(id));
-        let chosen = h.st.items_of(id, l);
+        for item in &chosen {
+            if let (Item::Stroke(..), false) = (item, h.drawing.tool.paints())
+                && let Some((_, path)) = h.path(id, *item)
+            {
+                let free = !l.switches.lock;
+                out.push(Shown {
+                    layer: id,
+                    item: *item,
+                    outline: screen * world * geometry::bezier(&path),
+                    path: free.then_some(path),
+                    space: world,
+                    color: if free { OUTLINE } else { ON_IMAGE.text_faint },
+                    whole: free.then_some(*item),
+                });
+            }
+        }
         for m in &l.masks {
             let item = Item::Mask(m.id);
             let Some((_, path)) = h.path(id, item) else {

@@ -1040,6 +1040,12 @@ effect-numbers-blend-alone = Sin la capa
 effect-numbers-blend-reveal = Revela la capa
 effect-numbers-amount = Cantidad
 
+effect-paint = Pintura
+effect-paint-blend = Dibujar
+effect-paint-blend-over = Sobre la capa
+effect-paint-blend-inside = Solo donde está la capa
+effect-paint-blend-alone = Sin la capa
+
 effect-timecode = Código de tiempo
 effect-timecode-format = Formato
 effect-timecode-format-timecode = Código de tiempo

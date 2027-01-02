@@ -50,6 +50,9 @@ adjustment-default-name = Einstellungsebene { $n }
 
 solid-default-name = Farbfläche { $n }
 shape-default-name = Formebene { $n }
+paint-layer-name = Malerei { $n }
+paint-brush = Pinsel
+paint-eraser = Radierer
 shape-numbered = { $name } { $n }
 shape-group = Gruppe
 shape-rectangle = Rechteck

@@ -50,6 +50,9 @@ adjustment-default-name = Capa de ajuste { $n }
 
 solid-default-name = Sólido { $n }
 shape-default-name = Capa de forma { $n }
+paint-layer-name = Pintura { $n }
+paint-brush = Pincel
+paint-eraser = Borrador
 shape-numbered = { $name } { $n }
 shape-group = Grupo
 shape-rectangle = Rectángulo

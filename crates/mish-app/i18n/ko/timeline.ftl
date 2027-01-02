@@ -44,6 +44,9 @@ adjustment-default-name = 조정 레이어 { $n }
 
 solid-default-name = 단색 { $n }
 shape-default-name = 모양 레이어 { $n }
+paint-layer-name = 그림 { $n }
+paint-brush = 브러시
+paint-eraser = 지우개
 shape-numbered = { $name } { $n }
 shape-group = 그룹
 shape-rectangle = 사각형

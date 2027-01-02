@@ -1040,6 +1040,12 @@ effect-numbers-blend-alone = Senza il livello
 effect-numbers-blend-reveal = Rivela il livello
 effect-numbers-amount = Quantità
 
+effect-paint = Pittura
+effect-paint-blend = Disegna
+effect-paint-blend-over = Sopra il livello
+effect-paint-blend-inside = Solo dove c’è il livello
+effect-paint-blend-alone = Senza il livello
+
 effect-timecode = Timecode
 effect-timecode-format = Formato
 effect-timecode-format-timecode = Timecode

@@ -203,6 +203,7 @@ hint-pen = Clic: esquina. Arrastrar: punto suave. Clic en el primer punto: cerra
 hint-pick = Clic: tomar el color de ahí. Esc: dejarlo como estaba
 hint-pick-objects = Clic: añadir o quitar el objeto. Esc: terminar
 hint-figure = Arrastre para dibujar. En una capa elegida con imagen será una máscara
+hint-paint = Arrastrar: un trazo en la capa elegida o en una nueva. Con Ctrl o Cmd: grosor y suavidad del pincel
 hint-text = Clic: línea de texto, o dentro de una que ya hay. Arrastrar: cuadro de texto
 hint-ruler = Clic o arrastrar: ir a otro momento. Shift: ajustar a fotogramas clave y marcadores
 hint-bar = Arrastrar: mover la capa en el tiempo. Arrastrar un extremo: recortarla, con Alt: expandirla con sus fotogramas clave. Shift: ajustar a fotogramas clave y marcadores

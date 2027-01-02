@@ -203,6 +203,7 @@ hint-pen = Clic : angle. Glisser : point lisse. Clic sur le premier point : ferm
 hint-pick = Clic : prendre la couleur à cet endroit. Échap : la laisser telle quelle
 hint-pick-objects = Clic : ajouter ou retirer l’objet. Échap : terminer
 hint-figure = Glissez pour dessiner. Sur un calque choisi avec image, cela fait un masque
+hint-paint = Glisser : un trait sur le calque choisi, ou sur un nouveau. Avec Ctrl ou Cmd : épaisseur et douceur du pinceau
 hint-text = Clic : ligne de texte, ou dans un texte existant. Glisser : cadre de texte
 hint-ruler = Cliquer ou glisser : aller à un autre moment. Shift : aligner sur les images clés et les marqueurs
 hint-bar = Glisser : déplacer le calque dans le temps. Glisser un bout : le raccourcir, avec Alt : l’étirer avec ses images clés. Shift : aligner sur les images clés et les marqueurs

@@ -44,6 +44,9 @@ adjustment-default-name = 调整图层 { $n }
 
 solid-default-name = 纯色 { $n }
 shape-default-name = 形状图层 { $n }
+paint-layer-name = 绘画 { $n }
+paint-brush = 画笔
+paint-eraser = 橡皮擦
 shape-numbered = { $name } { $n }
 shape-group = 组
 shape-rectangle = 矩形

@@ -241,6 +241,8 @@ mod nesting_tests;
 mod objects_tests;
 mod ops;
 #[cfg(test)]
+mod paint_tests;
+#[cfg(test)]
 mod panel_tests;
 #[cfg(test)]
 mod project_tests;

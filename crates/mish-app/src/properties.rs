@@ -32,7 +32,7 @@ pub fn format_of(key: &str) -> Format {
     match key {
         "prop-scale" => Format::plain(0.5).suffix(" %"),
         "prop-rotation" => Format::plain(0.5).suffix("°"),
-        "prop-opacity" => Format::plain(0.5).suffix(" %").range(0.0, 100.0),
+        "prop-opacity" | "prop-softness" => Format::plain(0.5).suffix(" %").range(0.0, 100.0),
         "prop-audio-levels" => Format::plain(0.1).suffix(" dB").range(-96.0, 48.0),
         "prop-time-remap" => Format::plain(0.02).suffix(tr("unit-seconds")),
         // A point is a pixel of the composition, as in other programs for motion.

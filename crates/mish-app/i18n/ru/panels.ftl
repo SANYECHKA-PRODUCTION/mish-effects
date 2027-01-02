@@ -192,6 +192,7 @@ prop-path-vertices = { $n ->
        *[other] { $n } вершин
     }
 prop-feather = Растушёвка
+prop-softness = Мягкость
 prop-expansion = Расширение
 prop-size = Размер
 prop-roundness = Скругление

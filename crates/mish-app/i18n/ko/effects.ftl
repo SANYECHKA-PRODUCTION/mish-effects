@@ -1039,6 +1039,12 @@ effect-numbers-blend-alone = 레이어 없이
 effect-numbers-blend-reveal = 레이어를 드러냄
 effect-numbers-amount = 양
 
+effect-paint = 페인트
+effect-paint-blend = 그리기
+effect-paint-blend-over = 레이어 위에
+effect-paint-blend-inside = 레이어가 있는 곳에만
+effect-paint-blend-alone = 레이어 없이
+
 effect-timecode = 타임코드
 effect-timecode-format = 형식
 effect-timecode-format-timecode = 타임코드
