@@ -20,6 +20,7 @@ The third release, still an alpha, and the first one that 0.2.0 gets by itself. 
 - SVG files are imported as shapes that can be changed: a composition of the size of the drawing with shape layers in it, with its paths, fills, strokes, gradients, groups, clips, transparency and blending modes. What shapes cannot hold, such as text, pictures, masks and filters, is said in a list after the import. `mish-cli import` takes them too (ADR 059).
 - Four more transitions: Iris, a hole with three to a hundred points that may be a star; Blinds; Block Dissolve; and Turning Cards, which can have another layer on their back. `examples/transitions.mish` (ADR 058).
 - Eleven more effects on colours: Brightness & Contrast, Channel Mixer, Vibrance, Black & White with a weight for each colour and a tint, Gamma, Pedestal and Gain, Selective Colour, Equalize, and Colour Cycle, which lays a circle of up to six colours over the tones. Change Colour, Replace Colour and Leave One Colour choose a colour by its hue, so that its shadows and lights come along. `examples/shades.mish` (ADR 057).
+- A layer with thousands of shapes, or a Repeater with thousands of copies, is drawn. Above about three thousand it ended the program, and the project did so again whenever it was opened.
 
 ## 0.2.0, January 2027
 

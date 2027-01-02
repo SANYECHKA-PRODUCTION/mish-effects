@@ -847,6 +847,123 @@ fn another_thread_can_submit_the_commands() {
     assert_eq!(e.read_f32(&f).expect("read"), want);
 }
 
+/// A window submits when it draws, and for some time it may not draw at all. A frame of very many
+/// passes must not be far ahead of it: all that was handed over and is not done has textures of its
+/// own, and Metal gives up at 4096 command buffers that nobody has submitted.
+#[test]
+fn a_large_frame_waits_for_the_thread_that_submits() {
+    if common::engine().is_none() {
+        return;
+    }
+    let gpu = mish_gpu::Gpu::new_headless(mish_gpu::AdapterChoice::Auto).expect("gpu");
+    let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
+    let (tx, commands) = std::sync::mpsc::channel();
+    let gpu = gpu.submit_through(move |c| tx.send(c).expect("sent"));
+    let window = std::thread::spawn(move || {
+        let mut most = 0;
+        // Something is in front of it.
+        std::thread::sleep(std::time::Duration::from_millis(2500));
+        loop {
+            // One frame of the window.
+            std::thread::sleep(std::time::Duration::from_millis(16));
+            let mut given = 0;
+            loop {
+                match commands.try_recv() {
+                    Ok(c) => {
+                        queue.submit([c]);
+                        given += 1;
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                    Err(_) => return most,
+                }
+            }
+            most = most.max(given);
+            let _ = device.poll(wgpu::PollType::Poll);
+        }
+    });
+    let mut e = mish_render::Engine::with_gpu(
+        gpu,
+        Box::new(|| Err(mish_gpu::GpuError::Lost)),
+        std::sync::Arc::new(mish_color::Ocio::new()),
+    );
+    let mut b = B::new();
+    let c = b.comp(8, 8, [0.0; 3]);
+    for _ in 0..1500 {
+        b.solid(c, [1.0, 0.5, 0.0, 0.1], 8, 8, [0.0, 0.0]);
+    }
+    let s = RenderSettings::default();
+    e.render(b.p(), c, Time::ZERO, &s, &NoMedia, &CancelToken::new())
+        .expect("render");
+    assert!(e.stats.portions > 30, "{}", e.stats.portions);
+    drop(e);
+    let most = window.join().expect("the window");
+    assert!(most <= 6, "{most} portions were waiting at once");
+}
+
+/// A layer of thousands of shapes is given up in the middle when nobody wants it any more, also if
+/// the window submits nothing, and what there is of it is not kept.
+#[test]
+fn a_layer_of_many_shapes_is_given_up_in_the_middle() {
+    use mish_core::drawing::{FillRule, PaintKind, Shape, ShapeKind};
+    if common::engine().is_none() {
+        return;
+    }
+    let gpu = mish_gpu::Gpu::new_headless(mish_gpu::AdapterChoice::Auto).expect("gpu");
+    let (tx, commands) = std::sync::mpsc::channel();
+    let gpu = gpu.submit_through(move |c| tx.send(c).expect("sent"));
+    let mut e = mish_render::Engine::with_gpu(
+        gpu,
+        Box::new(|| Err(mish_gpu::GpuError::Lost)),
+        std::sync::Arc::new(mish_color::Ocio::new()),
+    );
+    let mut b = B::new();
+    let c = b.comp(32, 32, [0.0; 3]);
+    let l = b.layer(c, LayerKind::Shape, [0.0, 0.0]);
+    let kinds = [
+        ShapeKind::Ellipse,
+        ShapeKind::Fill {
+            paint: PaintKind::Color,
+            rule: FillRule::NonZero,
+        },
+        ShapeKind::Repeat { above: false },
+    ];
+    for (index, kind) in kinds.into_iter().enumerate() {
+        let id = b.p().peek_id();
+        let mut own = kind.props();
+        if let Some(p) = own.get_mut(&[props::COPIES.to_owned()]) {
+            p.value = Value::Scalar(5000.0);
+            // One on the other: what is out of sight is not drawn.
+            own.get_mut(&[props::POSITION.to_owned()])
+                .expect("a step")
+                .value = Value::Vec2([0.0; 2]);
+        }
+        let mut all = mish_core::PropGroup::default();
+        all.0
+            .insert(id.0.to_string(), mish_core::property::PropNode::Group(own));
+        b.ap(Command::AddShape {
+            at: l,
+            parent: None,
+            index,
+            shape: Shape::new(id, "s", kind),
+            props: all,
+        });
+    }
+    let cancel = CancelToken::new();
+    let other = cancel.clone();
+    let user = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        other.cancel();
+    });
+    let s = RenderSettings::default();
+    let start = std::time::Instant::now();
+    let got = e.render(b.p(), c, Time::ZERO, &s, &NoMedia, &cancel);
+    assert!(matches!(got, Err(mish_render::RenderError::Cancelled)));
+    assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+    user.join().expect("the user");
+    let waiting = commands.try_iter().count();
+    assert!(waiting <= 7, "{waiting} portions, of 78 that it would be");
+}
+
 /// How often the device is not idle right after waiting for it, while another thread
 /// draws. Configuring a window's surface does the same wait and fails then.
 fn busy_after_waiting(through: bool) -> Option<usize> {

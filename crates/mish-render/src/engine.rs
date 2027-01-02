@@ -1401,6 +1401,10 @@ impl Engine {
             }
         };
         let masks = op.masks.as_ref().map(|m| self.mask_picture(m, run));
+        // Shapes and masks stop in the middle then: this is no picture of the layer.
+        if run.cancel.is_cancelled() {
+            return Err(RenderError::Cancelled);
+        }
         self.stats.layer_passes += 1;
         run.waiting += 1;
         let n = op.samples.len().min(MAX_SAMPLES);

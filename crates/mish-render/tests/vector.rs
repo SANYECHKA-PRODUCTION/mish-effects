@@ -728,6 +728,65 @@ fn a_path_that_changes_is_drawn_as_it_is_now() {
 }
 
 /// Paths without an area, and numbers nobody means to give.
+/// Each shape is a pass over the frame with textures of its own. All of a drawing of thousands at
+/// once were more than the graphics card took, and the program ended.
+#[test]
+fn a_layer_of_thousands_of_shapes_is_handed_over_in_portions() {
+    let Some(mut e) = common::engine() else {
+        return;
+    };
+    const MANY: usize = 5000;
+    let mut b = B::new();
+    let c = b.comp(64, 64, [0.0; 3]);
+    let l = b.layer(c, LayerKind::Shape, [0.0, 0.0]);
+    let group = ShapeKind::Group {
+        items: Default::default(),
+    };
+    let g = shape(&mut b, l, None, group, &[]);
+    shape(
+        &mut b,
+        l,
+        Some(g),
+        ShapeKind::Path,
+        &[(props::PATH, Value::Path(rect(8.0, 8.0, 24.0, 24.0)))],
+    );
+    shape(
+        &mut b,
+        l,
+        Some(g),
+        fill(),
+        &[
+            color([0.0, 1.0, 0.0, 1.0]),
+            (props::OPACITY, Value::Scalar(0.1)),
+        ],
+    );
+    let copies = [
+        (props::COPIES, Value::Scalar(MANY as f64)),
+        (props::POSITION, Value::Vec2([0.0; 2])),
+    ];
+    shape(&mut b, l, None, ShapeKind::Repeat { above: false }, &copies);
+    let (w, px) = render(&mut e, b.p(), c, 0);
+    let portions = e.stats.portions as usize;
+    assert!(portions >= MANY / 100, "{portions}");
+    // All of them are there: 0.999 to the 5000th is left of what is behind.
+    assert!(close(at(&px, w, 16, 16), [0.0, 1.0, 0.0, 1.0], 0.01));
+    assert!(close(at(&px, w, 40, 40), [0.0, 0.0, 0.0, 1.0], NEAR));
+
+    // Masks are put together in the same way.
+    let mut b = B::new();
+    let c = b.comp(64, 64, [0.0; 3]);
+    let l = b.solid(c, [1.0, 0.0, 0.0, 1.0], 64, 64, [0.0, 0.0]);
+    for i in 0..300 {
+        let x = f64::from(i % 60);
+        mask(&mut b, l, MaskMode::Add, rect(x, 0.0, x + 1.0, 32.0), &[]);
+    }
+    let before = e.stats.portions;
+    let (w, px) = render(&mut e, b.p(), c, 0);
+    assert!(e.stats.portions >= before + 3);
+    assert!(close(at(&px, w, 30, 16), [1.0, 0.0, 0.0, 1.0], NEAR));
+    assert!(close(at(&px, w, 30, 48), [0.0, 0.0, 0.0, 1.0], NEAR));
+}
+
 #[test]
 fn degenerate_shapes_and_masks_draw_nothing_and_break_nothing() {
     let Some(mut e) = common::engine() else {
