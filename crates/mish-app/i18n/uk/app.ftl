@@ -64,6 +64,7 @@ status-no-sound = Відтворення без звуку: { $why }
 status-no-media = Футаж не можна показати: бракує медіапомічника
 status-version = v{ $version }  alpha
 status-opening = Відкриття { $path }…
+status-opens-after-files = Інший проєкт відкриється, щойно буде прочитано файли для цього
 status-new-shape-layer = Новий шар фігури: малюйте на ньому інструментами поряд із зображенням або додавайте фігури в таймлайні
 status-open-failed = Не вдалося відкрити { $path }: { $why }
 status-nothing-to-paste = Ці ключові кадри не підходять: виберіть незаблокований шар із такою самою властивістю

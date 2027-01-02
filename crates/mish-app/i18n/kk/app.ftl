@@ -64,6 +64,7 @@ status-no-sound = Дыбыссыз ойнатылуда: { $why }
 status-no-media = Футажды көрсету мүмкін емес: медиа көмекшісі жоқ
 status-version = v{ $version }  alpha
 status-opening = { $path } ашылуда…
+status-opens-after-files = Осы жобаның файлдары оқылған соң басқа жоба ашылады
 status-new-shape-layer = Жаңа фигура қабаты: оған сурет жанындағы құралдармен салыңыз немесе таймлайнда фигуралар қосыңыз
 status-open-failed = { $path } ашылмады: { $why }
 status-nothing-to-paste = Бұл негізгі кадрлар сәйкес келмейді: дәл сондай сипаты бар, құлыпталмаған қабатты таңдаңыз

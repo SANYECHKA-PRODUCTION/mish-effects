@@ -67,6 +67,7 @@ status-no-sound = Riproduzione senza audio: { $why }
 status-no-media = Impossibile mostrare il metraggio: manca l’assistente multimediale
 status-version = v{ $version }  alpha
 status-opening = Apertura di { $path }…
+status-opens-after-files = L’altro progetto si aprirà appena saranno letti i file di questo
 status-new-shape-layer = Nuovo livello forma: disegnaci sopra con gli strumenti accanto all’immagine, oppure aggiungi forme nella timeline
 status-open-failed = Impossibile aprire { $path }: { $why }
 status-nothing-to-paste = Questi fotogrammi chiave non sono adatti: seleziona un livello non bloccato con la stessa proprietà

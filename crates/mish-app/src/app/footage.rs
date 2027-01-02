@@ -240,6 +240,8 @@ impl MishApp {
             ui.add_space(8.0);
             if stop(ui) {
                 self.jobs.stop_reading();
+                // All is as before: the project that waits for the files does not open either.
+                self.after_work = None;
             }
         }
     }

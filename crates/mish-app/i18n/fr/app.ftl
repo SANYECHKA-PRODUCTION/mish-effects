@@ -67,6 +67,7 @@ status-no-sound = Lecture sans son : { $why }
 status-no-media = Impossible d’afficher le métrage : l’assistant multimédia est absent
 status-version = v{ $version }  alpha
 status-opening = Ouverture de { $path }…
+status-opens-after-files = L’autre projet s’ouvrira dès que les fichiers de celui-ci seront lus
 status-new-shape-layer = Nouveau calque de forme : dessinez dessus avec les outils à côté de l’image, ou ajoutez des formes dans la timeline
 status-open-failed = Impossible d’ouvrir { $path } : { $why }
 status-nothing-to-paste = Ces images clés ne conviennent pas : sélectionnez un calque non verrouillé doté de la même propriété

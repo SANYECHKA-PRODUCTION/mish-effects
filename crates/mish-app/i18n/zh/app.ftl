@@ -64,6 +64,7 @@ status-no-sound = 无声播放：{ $why }
 status-no-media = 无法显示素材：缺少媒体助手
 status-version = v{ $version }  alpha
 status-opening = 正在打开 { $path }…
+status-opens-after-files = 读取完此项目的文件后，将打开另一个项目
 status-new-shape-layer = 新形状图层：用画面旁的工具在上面绘制，或在时间轴中添加形状
 status-open-failed = 无法打开 { $path }：{ $why }
 status-nothing-to-paste = 这些关键帧不适用：请选择具有相同属性且未锁定的图层

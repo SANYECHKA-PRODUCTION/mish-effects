@@ -67,6 +67,7 @@ status-no-sound = Reproduzindo sem som: { $why }
 status-no-media = Não é possível mostrar a gravação: falta o assistente de mídia
 status-version = v{ $version }  alpha
 status-opening = Abrindo { $path }…
+status-opens-after-files = O outro projeto será aberto assim que os arquivos deste forem lidos
 status-new-shape-layer = Nova camada de forma: desenhe nela com as ferramentas ao lado da imagem ou adicione formas na linha do tempo
 status-open-failed = Não foi possível abrir { $path }: { $why }
 status-nothing-to-paste = Estes quadros-chave não servem: selecione uma camada não bloqueada com a mesma propriedade

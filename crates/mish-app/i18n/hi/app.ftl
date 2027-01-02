@@ -64,6 +64,7 @@ status-no-sound = बिना आवाज़ चल रहा है: { $why }
 status-no-media = फ़ुटेज नहीं दिखाया जा सकता: मीडिया सहायक नहीं मिला
 status-version = v{ $version }  alpha
 status-opening = { $path } खुल रहा है…
+status-opens-after-files = इस प्रोजेक्ट की फ़ाइलें पढ़ते ही दूसरा प्रोजेक्ट खुलेगा
 status-new-shape-layer = नई आकृति लेयर: चित्र के पास के टूल से इस पर बनाएँ, या टाइमलाइन में आकृतियाँ जोड़ें
 status-open-failed = { $path } नहीं खुल सका: { $why }
 status-nothing-to-paste = ये कीफ़्रेम यहाँ नहीं बैठते: वही गुण वाली, बिना लॉक की लेयर चुनें

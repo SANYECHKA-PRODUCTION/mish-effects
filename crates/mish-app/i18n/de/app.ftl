@@ -67,6 +67,7 @@ status-no-sound = Wiedergabe ohne Ton: { $why }
 status-no-media = Footage kann nicht gezeigt werden: Das Medien-Hilfsprogramm fehlt
 status-version = v{ $version }  alpha
 status-opening = { $path } wird geöffnet…
+status-opens-after-files = Das andere Projekt wird geöffnet, sobald die Dateien für dieses gelesen sind
 status-new-shape-layer = Neue Formebene: Zeichnen Sie darauf mit den Werkzeugen neben dem Bild oder fügen Sie Formen in der Zeitleiste hinzu
 status-open-failed = { $path } konnte nicht geöffnet werden: { $why }
 status-nothing-to-paste = Diese Keyframes passen nicht: Wählen Sie eine nicht gesperrte Ebene mit derselben Eigenschaft
