@@ -73,6 +73,11 @@ pub fn visible_range(total: usize, scroll: f32, height: f32) -> (usize, usize) {
     (first, count.min(total - first))
 }
 
+/// The name of a group of properties.
+pub(super) fn group_id(cx: &Ctx<'_>, layer: Id, name: &str) -> egui::Id {
+    egui::Id::unique(("tl-group", cx.comp_id, layer, name))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn row_ui(
     ui: &mut Ui,
@@ -224,11 +229,7 @@ pub(super) fn row_ui(
                 pos2(left - 16.0, r.top()),
                 pos2(parts.end() - room, r.bottom()),
             );
-            let resp = ui.interact(
-                area,
-                egui::Id::unique(("tl-group", cx.comp_id, row.layer, name)),
-                Sense::click(),
-            );
+            let resp = ui.interact(area, group_id(cx, row.layer, name), Sense::click());
             let open = !st.closed.contains(&(row.layer, name));
             resp.widget_info(|| {
                 egui::WidgetInfo::selected(egui::Role::CheckBox, true, open, tr(name))

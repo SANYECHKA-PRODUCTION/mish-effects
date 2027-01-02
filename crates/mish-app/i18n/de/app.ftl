@@ -81,6 +81,7 @@ status-items-deleted = { $n ->
         [one] { $n } Element
        *[other] { $n } Elemente
     } gelöscht. Rückgängig holt alles zurück
+status-deleted = Gelöscht: { $names }. Rückgängig holt alles zurück
 status-importing = { $n ->
         [one] Eine Datei wird
        *[other] { $n } Dateien werden

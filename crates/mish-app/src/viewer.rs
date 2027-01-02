@@ -253,9 +253,11 @@ impl Viewer {
                 info.clone(),
                 software,
             );
-            let commands = tx.clone();
+            let (commands, ctx) = (tx.clone(), ctx.clone());
             let gpu = gpu.submit_through(move |c| {
                 let _ = commands.send(News::Commands(c));
+                // It is submitted when the window draws, and a large frame waits for that.
+                ctx.request_repaint();
             });
             let mut e = Engine::with_gpu(
                 gpu,
@@ -917,6 +919,9 @@ impl Drop for Viewer {
     fn drop(&mut self) {
         // Cancel the frame in progress and let the thread run out of work, then wait.
         self.pending.cancel();
+        if let Some(c) = &self.counting {
+            c.cancel.cancel();
+        }
         self.jobs = None;
         self.ahead = None;
         self.profiler.stop();

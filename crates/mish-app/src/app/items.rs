@@ -53,7 +53,7 @@ impl MishApp {
         };
         let p = s.doc.project();
         match a {
-            Action::Delete => self.delete_items(),
+            Action::Delete => self.delete_items(None),
             Action::RenameLayer => {
                 if let Some(id) = self.project.main() {
                     self.project.rename(p, id);
@@ -70,10 +70,13 @@ impl MishApp {
         true
     }
 
-    /// Delete the selected items; asks first if layers go with them.
-    pub(super) fn delete_items(&mut self) {
+    /// Delete the selected items, or only this `one` if it is not among them; asks first if
+    /// layers go with them.
+    pub(super) fn delete_items(&mut self, one: Option<Id>) {
         let Some(s) = &self.session else { return };
-        let d = project_panel::deletion(s.doc.project(), &self.project.selected);
+        let selected = &self.project.selected;
+        let alone = one.filter(|i| !selected.contains(i)).map(|i| [i].into());
+        let d = project_panel::deletion(s.doc.project(), alone.as_ref().unwrap_or(selected));
         if d.layers > 0 {
             self.dialog = Dialog::DeleteItems(d);
         } else if d.items > 0 {
@@ -85,9 +88,11 @@ impl MishApp {
         let Some(s) = &mut self.session else { return };
         let (label, commands) = ("cmd-delete-item".into(), d.commands);
         if s.apply_in(Command::Batch { label, commands }, None) {
-            self.project.selected.clear();
+            let left = &s.doc.project().items;
+            self.project.selected.retain(|i| left.contains_key(i));
             let n = [("n", (d.items as i64).into())];
-            self.notice = Some(trf("status-items-deleted", &n));
+            s.say_deleted(trf("status-items-deleted", &n));
+            self.notice = None;
             if self.comp_info().is_none() {
                 self.playback = None;
             }

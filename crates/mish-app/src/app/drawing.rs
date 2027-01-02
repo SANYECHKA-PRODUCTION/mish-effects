@@ -276,6 +276,7 @@ impl MishApp {
         {
             st.vertices.insert((layer, item, i - 1));
         }
+        self.notice = None;
         if let Some(s) = &mut self.session {
             s.apply_in(batch("cmd-delete-vertices", commands), None);
         }

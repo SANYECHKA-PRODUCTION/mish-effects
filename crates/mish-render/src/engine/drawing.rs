@@ -259,6 +259,11 @@ impl Engine {
             some.iter().zip(all)
         });
         for (item, c) in covered {
+            // Nobody wants it any more: what there is of it goes no further and is not kept.
+            if run.cancel.is_cancelled() {
+                run.incomplete = true;
+                break;
+            }
             let size = [g.width, g.height];
             let pixels = match &item.fill {
                 Fill::Pictures(all) => {
@@ -296,6 +301,7 @@ impl Engine {
             let pixels = cover.as_ref().map(|c| &c.pixels);
             let textures = [pixels, done.as_ref(), ramp.as_ref()];
             self.vector_pass(&pipe, &u, textures, places, &next, run);
+            self.passed(run);
             if let Some(old) = done.replace(next) {
                 self.release(Held::Pooled(old));
             }
@@ -305,6 +311,9 @@ impl Engine {
             clear_only(&mut run.enc, &full_view(&t), wgpu::Color::TRANSPARENT);
             t
         });
+        if run.cancel.is_cancelled() {
+            return Held::Pooled(t);
+        }
         let work = crate::plan::drawing_work(t.width(), t.height(), plan.items.len());
         self.cache.insert(key, t.clone(), work);
         Held::Shared(t)
@@ -366,6 +375,10 @@ impl Engine {
         let g = &plan.grid;
         let mut done: Option<wgpu::Texture> = None;
         for item in &plan.items {
+            if run.cancel.is_cancelled() {
+                run.incomplete = true;
+                break;
+            }
             let grid = item.soft.map_or(*g, |(s, _)| s);
             let cover = mask_coverage(item, grid.to_px, [grid.width, grid.height]);
             let cover = cover.map(|c| match c {
@@ -404,6 +417,7 @@ impl Engine {
                     let pipe = self.vector.soften.clone();
                     let textures = [Some(mask.tex()), None, None];
                     self.vector_pass(&pipe, &u, textures, from.as_ref(), &next, run);
+                    self.passed(run);
                     self.release(std::mem::replace(&mut mask, Held::Pooled(next)));
                     origin = [0; 2];
                 }
@@ -427,13 +441,18 @@ impl Engine {
             let pipe = self.vector.join.clone();
             let textures = [Some(mask.tex()), done.as_ref(), None];
             self.vector_pass(&pipe, &u, textures, places.as_ref(), &next, run);
+            self.passed(run);
             self.release(mask);
             if let Some(old) = done.replace(next) {
                 self.release(Held::Pooled(old));
             }
         }
         // There is at least one, or there would be no plan.
-        let t = done.unwrap_or_else(|| self.dummy.clone());
+        let t = match done {
+            Some(t) if run.cancel.is_cancelled() => return Held::Pooled(t),
+            Some(t) => t,
+            None => return Held::Shared(self.dummy.clone()),
+        };
         let work = crate::plan::drawing_work(t.width(), t.height(), 1);
         self.cache.insert(plan.key, t.clone(), work);
         Held::Shared(t)

@@ -75,6 +75,7 @@ status-bake-failed = لم تُنشأ إطارات رئيسية: { $why }
 status-looking = جارٍ البحث عن ملفات للاستيراد…
 status-nothing-to-import = لا يوجد ما يُستورد: لا ملفات فيديو أو صور أو صوت
 status-items-deleted = العناصر المحذوفة: { $n }. التراجع يعيدها
+status-deleted = المحذوف: { $names }. التراجع يعيد كل شيء
 status-importing = جارٍ قراءة الملفات: { $n }…
 status-imported = الملفات المستوردة: { $n }
 status-imported-sounds = توجد عدة مسارات صوتية، ويُحدَّد المسموع منها في «{ $where }»

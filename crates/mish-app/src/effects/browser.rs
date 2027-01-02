@@ -195,6 +195,7 @@ fn section(
         selected: false,
         open: false,
         alternate: false,
+        kept: 0.0,
     };
     let head = head.show(ui);
     if head.clicked() && !searching && !st.closed.remove(key) {
@@ -218,6 +219,7 @@ fn section(
             selected: st.chosen == Some(what),
             open: false,
             alternate: false,
+            kept: 0.0,
         };
         let r = row.show(ui).interact(Sense::DRAG);
         // The keyboard has no second click: what has the focus is what is meant.

@@ -7,7 +7,7 @@
 #![deny(unsafe_code)]
 
 use std::fmt;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 
 /// Which adapter to ask for.
@@ -49,6 +49,17 @@ pub struct Gpu {
     lost: Arc<AtomicBool>,
     /// Who submits; the queue itself without one.
     submitter: Option<Submitter>,
+    /// Commands that were given to it and are not done.
+    behind: Arc<AtomicUsize>,
+}
+
+/// One of those: it is gone once the commands are done, or dropped without being submitted.
+struct Behind(Arc<AtomicUsize>);
+
+impl Drop for Behind {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl fmt::Debug for Gpu {
@@ -158,6 +169,7 @@ impl Gpu {
             fell_back,
             lost,
             submitter: None,
+            behind: Arc::default(),
         }
     }
 
@@ -180,11 +192,20 @@ impl Gpu {
     pub fn submit(&self, commands: wgpu::CommandBuffer) -> Option<wgpu::SubmissionIndex> {
         match &self.submitter {
             Some(submit) => {
+                self.behind.fetch_add(1, Ordering::SeqCst);
+                let one = Behind(self.behind.clone());
+                commands.on_submitted_work_done(move || drop(one));
                 submit(commands);
                 None
             }
             None => Some(self.queue.submit([commands])),
         }
+    }
+
+    /// How many of the commands that another thread submits are not done yet. It learns of them when
+    /// the device is polled, by whichever thread.
+    pub fn behind(&self) -> usize {
+        self.behind.load(Ordering::SeqCst)
     }
 
     /// True once the device is lost. Everything made on it must be made again.

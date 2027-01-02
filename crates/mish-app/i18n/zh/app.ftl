@@ -75,6 +75,7 @@ status-bake-failed = 未创建关键帧：{ $why }
 status-looking = 正在查找要导入的文件…
 status-nothing-to-import = 没有可导入的内容：没有视频、图像或音频文件
 status-items-deleted = 已删除 { $n } 项。撤销可将其恢复
+status-deleted = 已删除：{ $names }。撤销可将其恢复
 status-importing = 正在读取 { $n } 个文件…
 status-imported = 已导入 { $n } 个文件
 status-imported-sounds = 文件有多条音轨，可在“{ $where }”中选择播放哪些

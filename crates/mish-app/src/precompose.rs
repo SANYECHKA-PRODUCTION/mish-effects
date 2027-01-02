@@ -34,7 +34,7 @@ impl Form {
 
 pub fn dialog(ctx: &egui::Context, f: &mut Form) -> Outcome {
     let mut out = Outcome::Stay;
-    let resp = egui::Modal::new(egui::Id::unique("precompose"))
+    let resp = crate::movable::Window::new(egui::Id::unique("precompose"))
         .frame(dialogs::frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(440.0);

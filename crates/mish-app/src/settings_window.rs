@@ -15,7 +15,7 @@ use crate::settings::{
 };
 use crate::theme::{SEMIBOLD, Theme};
 use crate::updates::{self, Mode};
-use crate::{font_picker, scale, theme, widgets};
+use crate::{font_picker, movable, scale, theme, widgets};
 use egui::{
     CornerRadius, FontFamily, FontId, Layout, Margin, Rect, RichText, Sense, Shape, Stroke, Ui,
     UiBuilder, Vec2,
@@ -165,9 +165,8 @@ pub fn show(
     // away from under the pointer.
     let id = egui::Id::unique("settings");
     let top = ((screen.y - height) / 2.0).max(0.0);
-    let area = egui::Modal::default_area(id).anchor(egui::Align2::CENTER_TOP, Vec2::new(0.0, top));
-    let resp = egui::Modal::new(id)
-        .area(area)
+    let resp = movable::Window::new(id)
+        .usually(egui::Align2::CENTER_TOP, Vec2::new(0.0, top))
         .frame(frame(ctx).inner_margin(Margin::ZERO))
         .show(ctx, |ui| {
             ui.set_width(PAGES + page);
@@ -293,6 +292,8 @@ fn heading(ui: &mut Ui, page: Page) -> bool {
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Heading, true, name));
         let font = FontId::new(15.0, FontFamily::Name(SEMIBOLD.into()));
         widgets::text_in(ui, all, name, font, p.text);
+        // Over the list of pages it is the title as well.
+        movable::title_ends(ui, all.bottom());
         ui.add_space(3.0);
         let font = FontId::proportional(12.0);
         let about = tr(page.about_key());

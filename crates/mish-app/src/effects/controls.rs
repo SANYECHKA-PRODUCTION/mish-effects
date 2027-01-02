@@ -5,6 +5,7 @@
 
 use super::{Target, What};
 use crate::actions::{Action, Keymap};
+use crate::bin::{self, Bin, Press};
 use crate::histogram::{self, Counts, Wanted, Which};
 use crate::i18n::{tr, trf};
 use crate::icons::{self, Icon};
@@ -83,10 +84,17 @@ pub fn show(ui: &mut Ui, cx: &mut Ctx<'_>) {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
+                let there = |id: &Id| l.effects.iter().any(|e| e.id == *id);
+                let heir = cx.st.effect_heirs.take(ui, there);
                 for e in &l.effects {
                     let block = ui.scope(|ui| effect(ui, cx, at, l, e, free));
                     blocks.push(block.response.rect);
                 }
+                if let Some(e) = heir {
+                    bin::focus(ui, bin_id(cx, e));
+                }
+                let all = l.effects.iter().map(|e| e.id);
+                cx.st.effect_heirs.among(all);
                 crate::focus::follow(ui);
             });
     }
@@ -288,6 +296,11 @@ fn source(ui: &Ui, cx: &Ctx<'_>, at: LayerRef, l: &Layer) -> [f64; 4] {
     crate::handles::source_rect(cx.project, c, now, layer_time(l, cx.t)).unwrap_or_default()
 }
 
+/// The button that deletes an effect.
+fn bin_id(cx: &Ctx<'_>, effect: Id) -> egui::Id {
+    egui::Id::unique(("effect_head", "bin", cx.comp_id, cx.layer, effect))
+}
+
 /// The line with the name: it opens and closes the effect, turns it on and off, and is what
 /// is selected and dragged.
 fn head(
@@ -314,7 +327,8 @@ fn head(
     };
 
     let known = super::find(&e.kind).is_some();
-    let mut last = if known { 24.0 } else { 0.0 };
+    // The button that deletes, and before it the one that resets.
+    let mut last = if known { 46.0 } else { 24.0 };
     let time = r.right() - last - TIME;
     let timed = *cx.timed && known && time - 4.0 >= r.left() + 48.0 + NAME_MIN;
     if timed {
@@ -373,7 +387,7 @@ fn head(
     }
 
     if known {
-        let back = ui.interact(square(r.right() - 14.0), uid("reset"), sense);
+        let back = ui.interact(square(r.right() - 36.0), uid("reset"), sense);
         let tint = if free && back.hovered() {
             p.text
         } else {
@@ -386,6 +400,21 @@ fn head(
         if back.on_hover_text(tr("effects-reset")).clicked() {
             let reset = super::reset(at, l, e.id, source(ui, cx, at, l));
             cx.edits.extend(reset.map(|c| (c, None)));
+        }
+    }
+
+    let bin = Bin {
+        id: bin_id(cx, e.id),
+        label: &|| named("action-delete"),
+        keys: cx.keymap.first(Action::Delete),
+        kept: (!free).then(|| tr("effects-locked")),
+        seen: selected || ui.rect_contains_pointer(r),
+    };
+    if let Some(by) = bin.show(ui, square(r.right() - 14.0)) {
+        let delete = timeline::Delete::Item(cx.layer, item);
+        cx.requests.push(Request::Delete(delete));
+        if by == Press::Keys {
+            cx.st.effect_heirs.press(e.id);
         }
     }
 

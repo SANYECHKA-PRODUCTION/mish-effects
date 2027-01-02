@@ -226,7 +226,7 @@ fn rate_of(v: f64) -> Option<FrameRate> {
 
 pub fn dialog(ctx: &egui::Context, f: &mut Form) -> Outcome {
     let mut out = Outcome::Stay;
-    let resp = egui::Modal::new(egui::Id::unique("footage_settings"))
+    let resp = crate::movable::Window::new(egui::Id::unique("footage_settings"))
         .frame(frame(ctx))
         .show(ctx, |ui| {
             ui.set_width(460.0);

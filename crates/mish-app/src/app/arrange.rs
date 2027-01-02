@@ -6,11 +6,11 @@ use super::MishApp;
 use crate::actions::Action;
 use crate::i18n::{tr, trf};
 use crate::panels::Panel;
-use crate::timeline::{self, KeyRef};
+use crate::timeline::{self, Delete, KeyRef};
 use mish_anim::arrange::{self, KeyClip, LayerClip};
-use mish_anim::drawing::{DrawClip, Item};
+use mish_anim::drawing::{self, DrawClip, Item};
 use mish_core::layer::Switch;
-use mish_core::{Command, Gesture, Id, LayerRef};
+use mish_core::{Command, Comp, Gesture, Id, Layer, LayerRef};
 use std::collections::BTreeSet;
 
 /// What was cut or copied. It belongs to the project that is open: its layers name items
@@ -36,6 +36,88 @@ fn batch(label: &str, commands: Vec<Command>) -> Command {
     }
 }
 
+/// What is about to be deleted. What is locked is not among it.
+struct Going {
+    label: &'static str,
+    /// For the status bar.
+    names: String,
+    commands: Vec<Command>,
+}
+
+/// The first few of these names.
+fn few<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
+    const SHOWN: usize = 3;
+    let mut names: Vec<&str> = names.into_iter().collect();
+    if names.len() > SHOWN {
+        names.truncate(SHOWN);
+        names.push("…");
+    }
+    names.join(", ")
+}
+
+impl Going {
+    fn layers(comp: Id, c: &Comp, chosen: &BTreeSet<Id>) -> Going {
+        let free = c.layers_in_order();
+        let free = free.filter(|(id, l)| chosen.contains(id) && !l.switches.lock);
+        let free: Vec<(Id, &Layer)> = free.collect();
+        let at = |layer| LayerRef { comp, layer };
+        let remove = free
+            .iter()
+            .map(|(id, _)| Command::RemoveLayer { at: at(*id) });
+        Going {
+            label: "cmd-delete-layer",
+            names: few(free.iter().map(|(_, l)| l.name.as_str())),
+            commands: remove.collect(),
+        }
+    }
+
+    /// Masks, shapes, animators and effects, by layer.
+    fn items(comp: Id, chosen: &[(Id, &Layer, BTreeSet<Item>)]) -> Going {
+        let one = chosen.iter().find_map(|(_, _, items)| items.first());
+        let free = || chosen.iter().filter(|(_, l, _)| !l.switches.lock);
+        let remove = free().flat_map(|(layer, l, items)| {
+            let layer = *layer;
+            drawing::remove(LayerRef { comp, layer }, l, items)
+        });
+        let names = free().flat_map(|(_, l, items)| {
+            let free = items.iter().filter(|i| drawing::is_free(l, **i));
+            free.filter_map(|i| crate::items::name(l, *i))
+        });
+        Going {
+            label: match one {
+                Some(Item::Mask(_)) => "cmd-delete-mask",
+                Some(Item::Effect(_)) => "cmd-delete-effect",
+                Some(Item::Animator(_)) => "cmd-delete-animator",
+                _ => "cmd-delete-shape",
+            },
+            names: few(names),
+            commands: remove.collect(),
+        }
+    }
+
+    fn keys(comp: Id, c: &Comp, chosen: &BTreeSet<KeyRef>) -> Going {
+        let locked = |l: &Id| c.layers.get(l).is_some_and(|l| l.switches.lock);
+        let keys = chosen.iter().filter(|k| !locked(&k.layer));
+        let remove = keys.map(|k| Command::RemoveKey {
+            at: LayerRef {
+                comp,
+                layer: k.layer,
+            },
+            path: k.path.clone(),
+            time: k.time,
+        });
+        let commands: Vec<Command> = remove.collect();
+        Going {
+            label: "cmd-delete-keyframe",
+            names: trf(
+                "timeline-keyframes",
+                &[("n", (commands.len() as i64).into())],
+            ),
+            commands,
+        }
+    }
+}
+
 impl MishApp {
     /// Whether layers are selected, or keyframes.
     pub(super) fn has_selection(&self, or_keys: bool) -> bool {
@@ -54,6 +136,9 @@ impl MishApp {
         let Some((id, c, st)) = self.on_timeline() else {
             return false;
         };
+        if !st.still_there(c) {
+            return false;
+        }
         let keys = st.keys.iter();
         let keys = arrange::copy_keys(c, keys.map(|k| (k.layer, k.path.clone(), k.time)));
         let items = st.chosen_items(c).into_iter().next();
@@ -179,50 +264,61 @@ impl MishApp {
         let Some((id, c, st)) = self.on_timeline() else {
             return;
         };
-        let locked = |l: &Id| c.layers.get(l).is_some_and(|l| l.switches.lock);
-        let at = |layer| LayerRef { comp: id, layer };
+        if !st.still_there(c) {
+            return;
+        }
         let items = st.chosen_items(c);
-        let of_items = st.keys.is_empty() && !items.is_empty();
-        let (label, commands): (&str, Vec<Command>) = if of_items {
-            let one = items.iter().find_map(|(_, _, i)| i.first());
-            let free = items.iter().filter(|(id, _, _)| !locked(id));
-            let remove = free.flat_map(|(id, l, i)| mish_anim::drawing::remove(at(*id), l, i));
-            let label = match one {
-                Some(Item::Mask(_)) => "cmd-delete-mask",
-                Some(Item::Effect(_)) => "cmd-delete-effect",
-                Some(Item::Animator(_)) => "cmd-delete-animator",
-                _ => "cmd-delete-shape",
-            };
-            (label, remove.collect())
-        } else if st.keys.is_empty() {
-            let layers = st.selected.iter().filter(|l| !locked(l));
-            let remove = layers.map(|l| Command::RemoveLayer { at: at(*l) });
-            ("cmd-delete-layer", remove.collect())
+        let going = if !st.keys.is_empty() {
+            Going::keys(id, c, &st.keys)
+        } else if !items.is_empty() {
+            Going::items(id, &items)
         } else {
-            let keys = st.keys.iter().filter(|k| !locked(&k.layer));
-            let remove = keys.map(|k| Command::RemoveKey {
-                at: at(k.layer),
-                path: k.path.clone(),
-                time: k.time,
-            });
-            ("cmd-delete-keyframe", remove.collect())
+            Going::layers(id, c, &st.selected)
         };
-        if commands.is_empty() {
+        self.let_go(going, cut);
+    }
+
+    /// Delete what a button was pressed for.
+    pub(super) fn delete(&mut self, what: Delete) {
+        let Some((id, c, st)) = self.on_timeline() else {
+            return;
+        };
+        let going = match what {
+            Delete::Selection => return self.delete_selection(false),
+            Delete::Layer(one) if st.selected.contains(&one) => Going::layers(id, c, &st.selected),
+            Delete::Layer(one) => Going::layers(id, c, &[one].into()),
+            Delete::Item(layer, item) if st.items.contains(&(layer, item)) => {
+                Going::items(id, &st.chosen_items(c))
+            }
+            Delete::Item(layer, item) => {
+                let own = c.layers.get(&layer).map(|l| (layer, l, [item].into()));
+                Going::items(id, own.as_slice())
+            }
+        };
+        self.let_go(going, false);
+    }
+
+    fn let_go(&mut self, going: Going, cut: bool) {
+        if going.commands.is_empty() {
             if self.has_selection(true) {
                 self.notice = Some(tr("status-all-locked").to_owned());
             }
             return;
         }
-        if of_items {
-            st.clear_parts();
-        } else if st.keys.is_empty() {
-            st.selected.retain(locked);
-        } else {
-            st.keys.retain(|k| locked(&k.layer));
-        }
+        let (Some(id), Some(s)) = (self.active_comp, &mut self.session) else {
+            return;
+        };
         self.notice = None;
-        if let Some(s) = &mut self.session {
-            s.apply_in(batch(if cut { "cmd-cut" } else { label }, commands), None);
+        let label = if cut { "cmd-cut" } else { going.label };
+        if !s.apply_in(batch(label, going.commands), None) {
+            return;
+        }
+        if !cut {
+            let names = [("names", going.names.into())];
+            s.say_deleted(trf("status-deleted", &names));
+        }
+        if let Some(c) = s.doc.project().comp(id) {
+            self.timelines.entry(id).or_default().forget_gone(c);
         }
     }
 

@@ -337,6 +337,8 @@ pub struct Row<'a> {
     /// What the row stands for is open in another panel.
     pub open: bool,
     pub alternate: bool,
+    /// Room at its right end for a button that lies on it.
+    pub kept: f32,
 }
 
 impl Row<'_> {
@@ -357,9 +359,11 @@ impl Row<'_> {
             return resp;
         }
         let painter = ui.painter();
+        // With the pointer on a button that lies on it, too.
+        let under = resp.contains_pointer() && ui.ctx().dragged_id().is_none();
         let bg = if self.selected {
             p.selected
-        } else if resp.hovered() {
+        } else if resp.hovered() || under {
             p.hover
         } else if self.alternate {
             p.row_alt
@@ -402,6 +406,7 @@ impl Row<'_> {
             }
         }
         x += ICON + 8.0;
+        let end = rect.right() - 8.0 - self.kept;
         // The name keeps at least this much room; details give way first.
         const NAME_MIN: f32 = 120.0;
         let detail_size = if self.detail.is_empty() {
@@ -412,24 +417,21 @@ impl Row<'_> {
                 .size()
                 .x
         };
-        let show_detail =
-            detail_size > 0.0 && rect.right() - 8.0 - detail_size - 16.0 - x >= NAME_MIN;
+        // A button takes its room from the name: the details are there as without it.
+        let least = NAME_MIN - self.kept;
+        let show_detail = detail_size > 0.0 && end - detail_size - 16.0 - x >= least;
         let detail_w = if !show_detail {
             0.0
         } else {
             let g =
                 painter.layout_no_wrap(self.detail.to_owned(), FontId::monospace(11.0), p.text_dim);
             let w = g.size().x;
-            painter.galley(
-                egui::pos2(rect.right() - 8.0 - w, cy - g.size().y / 2.0),
-                g,
-                p.text_dim,
-            );
+            painter.galley(egui::pos2(end - w, cy - g.size().y / 2.0), g, p.text_dim);
             w + 16.0
         };
         let name_rect = Rect::from_min_max(
             egui::pos2(x, rect.top()),
-            egui::pos2(rect.right() - 8.0 - detail_w, rect.bottom()),
+            egui::pos2(end - detail_w, rect.bottom()),
         );
         let font = if self.open {
             FontId::new(13.0, FontFamily::Name(STRONG.into()))

@@ -81,6 +81,7 @@ status-items-deleted = { $n ->
         [one] { $n } élément supprimé
        *[other] { $n } éléments supprimés
     }. Annuler les rétablit
+status-deleted = Supprimé : { $names }. Annuler rétablit tout
 status-importing = { $n ->
         [one] Lecture d’un fichier
        *[other] Lecture de { $n } fichiers

@@ -93,6 +93,9 @@ pub struct Session {
     journal: Writer,
     saved_revision: u64,
     pub status: String,
+    /// What the status says about a deletion. It offers Undo, which is about something else as
+    /// soon as anything is done.
+    deleted: Option<String>,
     store: Option<Store>,
     lock: Option<Arc<Lock>>,
     /// Where a project without a file keeps its journal, from the first change.
@@ -116,6 +119,7 @@ impl Session {
             journal: Writer::default(),
             saved_revision: 0,
             status: String::new(),
+            deleted: None,
             store,
             lock: None,
             unsaved: None,
@@ -265,6 +269,9 @@ impl Session {
     /// Apply as part of a drag: commands of one gesture make one undo step. False if the
     /// command was refused; the status bar says why.
     pub fn apply_in(&mut self, cmd: Command, gesture: Option<mish_core::history::Gesture>) -> bool {
+        if self.deleted.take().is_some_and(|said| said == self.status) {
+            self.status.clear();
+        }
         let cmd = crate::effects::complete(self.doc.project(), cmd);
         match self.doc.apply_in(cmd, gesture) {
             Ok(_) => true,
@@ -273,6 +280,12 @@ impl Session {
                 false
             }
         }
+    }
+
+    /// Say what was deleted just now.
+    pub fn say_deleted(&mut self, text: String) {
+        self.status.clone_from(&text);
+        self.deleted = Some(text);
     }
 
     pub fn undo(&mut self) {

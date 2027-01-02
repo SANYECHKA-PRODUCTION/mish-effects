@@ -3,6 +3,7 @@
 //! markers and the playhead, and the navigator.
 
 use super::*;
+use crate::bin::Bin;
 
 pub(super) fn header_list(ui: &mut Ui, st: &mut TimelineState, cx: &mut Ctx<'_>, rect: Rect) {
     let p = widgets::palette(ui);
@@ -28,10 +29,19 @@ pub(super) fn header_list(ui: &mut Ui, st: &mut TimelineState, cx: &mut Ctx<'_>,
         }
     });
     child.spacing_mut().item_spacing.x = 8.0;
-    let mut width = rect.width() - 318.0;
+    // A list that is too narrow for all of it goes without the button at the end.
+    let bin = rect.width() >= 360.0;
+    let mut width = rect.width() - if bin { 346.0 } else { 318.0 };
+    // Before and between the buttons after the search.
+    let mut gaps = [8.0, 2.0];
     if width < 90.0 {
         // Its words say the same as the sign, and need the room more.
         width += 24.0;
+        if bin {
+            // So do they than the gaps.
+            gaps = [4.0, 0.0];
+            width += 18.0;
+        }
     } else {
         let (r, _) = child.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
         icons::paint(&child, Icon::Search, r, p.text_faint);
@@ -39,8 +49,9 @@ pub(super) fn header_list(ui: &mut Ui, st: &mut TimelineState, cx: &mut Ctx<'_>,
     let width = width.max(40.0);
     let hint = widgets::hint(&child, tr("timeline-search"), width);
     let field = egui::TextEdit::singleline(&mut st.search).hint_text(hint);
+    child.spacing_mut().item_spacing.x = gaps[0];
     let search = child.add(field.desired_width(width));
-    child.spacing_mut().item_spacing.x = 2.0;
+    child.spacing_mut().item_spacing.x = gaps[1];
     crate::focus::name(&search, tr("timeline-search"));
     let t = cx.fr().frame_to_time(*cx.frame);
     let ready = st.selected.iter().any(|id| {
@@ -111,6 +122,22 @@ pub(super) fn header_list(ui: &mut Ui, st: &mut TimelineState, cx: &mut Ctx<'_>,
     ] {
         if widgets::toggle(&mut child, icon, *on, tr(key)).clicked() {
             *on = !*on;
+        }
+    }
+    if bin {
+        // Over those in the rows.
+        let at = pos2(rect.right() - 18.0, rect.center().y);
+        let r = Rect::from_center_size(at, Vec2::splat(ROW + 4.0));
+        let some = !st.selected.is_empty() || !st.keys.is_empty();
+        let bin = Bin {
+            id: egui::Id::unique(("tl-bin", cx.comp_id)),
+            label: &|| tr("action-delete").to_owned(),
+            keys: cx.keymap.first(Action::Delete),
+            kept: (!some).then(|| tr("empty-no-layer-selected")),
+            seen: true,
+        };
+        if bin.show(&child, r).is_some() {
+            *cx.delete = Some(Delete::Selection);
         }
     }
 }

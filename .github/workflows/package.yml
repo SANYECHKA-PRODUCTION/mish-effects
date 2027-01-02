@@ -1,5 +1,5 @@
 # Installers (docs/PACKAGING.md): built when something about packaging changes or by hand,
-# then installed on clean systems, used and removed. Started by hand from `main` with "release" it
+# then installed on clean systems, used and removed. Started by hand on a commit of `main` with "release" it
 # also puts everything into a draft release. Nobody sees that until a person publishes it.
 name: package
 
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Make a draft release (only from main)
+        description: Make a draft release (only from a commit that is in main)
         type: boolean
         default: false
 
@@ -36,11 +36,22 @@ jobs:
     name: Where from
     runs-on: ubuntu-24.04
     steps:
+      # Of its tip, or of a commit before it: others merge while a release is being made, and what
+      # they bring belongs to the next one. A commit that is not in main is refused.
       - name: A release is made from main
-        if: inputs.release && github.ref != 'refs/heads/main'
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::error::choose the branch main to make a release"
-          exit 1
+          place=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          echo "$GITHUB_SHA beside main: $place"
+          case "$place" in
+            identical | behind) ;;
+            *)
+              echo "::error::a release is made from a commit that is in main"
+              exit 1
+              ;;
+          esac
 
   macos:
     needs: start
