@@ -2919,9 +2919,13 @@ dependencies = [
  "image",
  "imagesize",
  "imbl",
+ "mish-anim",
  "mish-core",
  "mish-text",
  "mish-vector",
+ "rquickjs",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "usvg",
 ]
