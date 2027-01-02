@@ -2,6 +2,7 @@
 
 ## Next
 
+- Lottie animations, the JSON files of web pages and phones, both ways. One that is opened is a composition with its layers, keyframes, shapes, masks, mattes and texts, and can be changed. Export as Lottie, under File, writes the active composition; `mish-cli export --codec lottie` does the same. Texts go out as outlines, expressions as keyframes and pictures inside of the file, and a list says what the format cannot hold and at which layer (ADR 067).
 - Photoshop files, PSD and PSB, come in with their layers: groups, masks, clipped layers, blending modes, opacity, shapes of one colour and text, in RGB, CMYK, Lab, grey and indexed colours of 8, 16 and 32 bits. A text stays text where its font is here and it lies as in the file; what no layer here can hold comes as its pixels. Adjustment layers and layer styles do not come over yet and are in the list, and a damaged file is refused with the reason (ADR 065).
 - The program makes proxies itself: Make Proxy in the menu of footage and under File writes a lighter copy of a film or a sequence in the background, in a folder "MISH Proxies" beside it, and shows the layers from it. Fields, transparency, uneven frames and light brighter than white are kept, and the sound stays that of the file.
 - Renders are made from the files themselves, also while proxies are shown. Only where a file is missing its proxy takes its place, and the queue says so before it starts and after.

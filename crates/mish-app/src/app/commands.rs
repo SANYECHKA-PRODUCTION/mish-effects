@@ -43,6 +43,7 @@ impl MishApp {
             Action::FindMissing => self.find_missing_dialog(),
             Action::Collect => self.collect_dialog(),
             Action::Export => self.export_dialog(),
+            Action::ExportLottie => self.export_lottie(),
             Action::NewComp => {
                 self.dialog = Dialog::Comp(Box::new(dialogs::CompForm::new(self.new_comp_name())));
             }
@@ -283,6 +284,7 @@ impl MishApp {
             | Action::FindMissing
             | Action::Collect => self.can_footage(a),
             Action::Export => self.comp_info().is_some(),
+            Action::ExportLottie => self.comp_info().is_some() && !self.jobs.busy(),
             Action::Versions => {
                 self.store.is_some()
                     && (!self.left_behind.is_empty() || s.is_some_and(|s| s.path.is_some()))
@@ -455,6 +457,7 @@ impl MishApp {
             | Action::FindMissing
             | Action::Collect
             | Action::Export
+            | Action::ExportLottie
             | Action::NewComp
             | Action::WorkspaceSave
             | Action::SavePreset

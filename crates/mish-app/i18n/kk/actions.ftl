@@ -10,6 +10,7 @@ action-import = Импорттау
 action-import-folder = Қалтаны импорттау
 action-new-folder = Жаңа қалта
 action-export = Экспорттау
+action-export-lottie = Lottie ретінде экспорттау
 action-new-comp = Жаңа композиция
 action-comp-settings = Композиция параметрлері
 action-new-text = Жаңа мәтін қабаты

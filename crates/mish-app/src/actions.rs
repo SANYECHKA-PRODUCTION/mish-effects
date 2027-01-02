@@ -263,6 +263,7 @@ actions! {
     FindMissing = "file.find-missing", File, "action-find-missing";
     Collect = "file.collect", File, "action-collect";
     Export = "file.export", File, "action-export";
+    ExportLottie = "file.export-lottie", File, "action-export-lottie";
     NewComp = "comp.new", Comp, "action-new-comp";
     CompSettings = "comp.settings", Comp, "action-comp-settings";
     CompMotionBlur = "comp.motion-blur", Comp, "action-comp-motion-blur";
@@ -493,6 +494,7 @@ impl Action {
                 keys![]
             }
             Action::Export => keys![Chord::primary(E)],
+            Action::ExportLottie => keys![],
             // Compositions: the primary key and Alt, N for new, C for its settings.
             Action::NewComp => keys![Chord::primary(N).alt()],
             Action::CompSettings => keys![Chord::primary(C).alt()],

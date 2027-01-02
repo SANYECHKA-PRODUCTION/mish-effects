@@ -75,6 +75,7 @@ fn opened(data: &[u8], names: &Names<'_>) -> Result<Drawing, Error> {
         layers: all,
         left_out: r.left_out(),
         folder,
+        film: None,
         ids: r.next,
         sheets: r.sheets,
         pictures: r.pictures,

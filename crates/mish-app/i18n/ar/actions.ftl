@@ -10,6 +10,7 @@ action-import = استيراد
 action-import-folder = استيراد مجلد
 action-new-folder = مجلد جديد
 action-export = تصدير
+action-export-lottie = التصدير بصيغة Lottie
 action-new-comp = تركيب جديد
 action-comp-settings = إعدادات التركيب
 action-new-text = طبقة نص جديدة

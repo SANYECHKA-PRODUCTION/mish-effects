@@ -10,6 +10,7 @@ action-import = 読み込み
 action-import-folder = フォルダーを読み込み
 action-new-folder = 新規フォルダー
 action-export = 書き出し
+action-export-lottie = Lottie として書き出し
 action-new-comp = 新規コンポジション
 action-comp-settings = コンポジション設定
 action-new-text = 新規テキストレイヤー

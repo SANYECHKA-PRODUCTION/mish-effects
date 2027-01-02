@@ -10,6 +10,7 @@ action-import = 가져오기
 action-import-folder = 폴더 가져오기
 action-new-folder = 새 폴더
 action-export = 내보내기
+action-export-lottie = Lottie로 내보내기
 action-new-comp = 새 컴포지션
 action-comp-settings = 컴포지션 설정
 action-new-text = 새 텍스트 레이어
