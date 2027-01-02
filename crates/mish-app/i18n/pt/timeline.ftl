@@ -50,6 +50,9 @@ adjustment-default-name = Camada de ajuste { $n }
 
 solid-default-name = Sólido { $n }
 shape-default-name = Camada de forma { $n }
+paint-layer-name = Pintura { $n }
+paint-brush = Pincel
+paint-eraser = Borracha
 shape-numbered = { $name } { $n }
 shape-group = Grupo
 shape-rectangle = Retângulo

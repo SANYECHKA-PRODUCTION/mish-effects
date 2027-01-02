@@ -14,6 +14,7 @@ use mish_core::drawing::{
 };
 use mish_core::effect::Effect;
 use mish_core::layer::props;
+use mish_core::paint::Tool;
 use mish_core::property::{PropGroup, PropNode};
 use mish_core::value::{BezierPath, Value};
 use mish_core::{Command, Id, Layer, LayerRef};
@@ -231,7 +232,7 @@ pub fn choices(l: &Layer, item: Item) -> Vec<Choice> {
             return drawing::mask(l, id).map(mode).into_iter().collect();
         }
         Item::Shape(id) => id,
-        Item::Effect(_) => return Vec::new(),
+        Item::Effect(_) | Item::Stroke(..) => return Vec::new(),
         Item::Animator(id) => return animator_choices(l, id),
     };
     match find(&l.shapes, id).map(|s| &s.kind) {
@@ -384,6 +385,17 @@ fn set_one(at: LayerRef, l: &Layer, item: Item, set: Set) -> Option<Command> {
             };
             (effect != *old).then_some(Command::SetEffect { at, effect })
         }
+        Item::Stroke(effect, id) => {
+            let old = drawing::stroke(l, effect, id)?;
+            let Set::Visible(visible) = set else {
+                return None;
+            };
+            let stroke = mish_core::paint::Stroke {
+                visible,
+                ..old.clone()
+            };
+            (stroke != *old).then_some(Command::SetStroke { at, effect, stroke })
+        }
         // These are changed together, see `set`.
         Item::Animator(_) => None,
     }
@@ -409,6 +421,7 @@ pub fn set(at: LayerRef, l: &Layer, items: &BTreeSet<Item>, set: Set) -> Option<
         Command::SetAnimator { .. } => "cmd-animator",
         Command::SetMask { .. } => "cmd-mask",
         Command::SetEffect { .. } => "cmd-effect",
+        Command::SetStroke { .. } => "cmd-stroke",
         _ => "cmd-shape",
     };
     Some(Command::Batch {
@@ -422,6 +435,11 @@ pub fn name(l: &Layer, item: Item) -> Option<&str> {
     match item {
         Item::Effect(id) => drawing::effect(l, id).map(crate::effects::name),
         Item::Animator(id) => crate::animators::name(l, id),
+        Item::Stroke(of, id) => drawing::stroke(l, of, id).map(|s| match (&s.name[..], s.tool) {
+            ("", Tool::Brush) => tr("paint-brush"),
+            ("", Tool::Eraser) => tr("paint-eraser"),
+            (own, _) => own,
+        }),
         _ => drawing::name(l, item),
     }
 }
@@ -432,6 +450,7 @@ pub fn is_on(l: &Layer, item: Item) -> bool {
         Item::Mask(_) => true,
         Item::Shape(id) => find(&l.shapes, id).is_some_and(|s| s.visible),
         Item::Effect(id) => drawing::effect(l, id).is_some_and(|e| e.enabled),
+        Item::Stroke(of, id) => drawing::stroke(l, of, id).is_some_and(|s| s.visible),
         Item::Animator(id) => match drawing::selector(l, id) {
             Some((_, s)) => s.enabled,
             None => drawing::animator(l, id).is_some_and(|a| a.enabled),
@@ -452,6 +471,10 @@ pub fn icon(l: &Layer, item: Item) -> Icon {
     match item {
         Item::Mask(_) => Icon::Mask,
         Item::Effect(_) => Icon::Effect,
+        Item::Stroke(of, id) => match drawing::stroke(l, of, id).map(|s| s.tool) {
+            Some(Tool::Eraser) => Icon::Eraser,
+            _ => Icon::Brush,
+        },
         Item::Animator(id) => crate::animators::icon(l, id),
         Item::Shape(id) => find(&l.shapes, id).map_or(Icon::Shape, |s| kind_icon(&s.kind)),
     }
@@ -537,7 +560,7 @@ pub const STROKE: ShapeKind = ShapeKind::Stroke {
     width: StrokeWidth::Even,
 };
 
-/// Makes shapes and masks with ids and names that are free in their layer.
+/// Makes shapes, masks and strokes with ids and names that are free in their layer.
 pub struct Maker {
     next: u64,
     names: BTreeSet<String>,
@@ -555,6 +578,8 @@ impl Maker {
             names.extend(l.masks.iter().map(|m| m.name.clone()));
             let shapes = l.shapes.iter().flat_map(Shape::walk);
             names.extend(shapes.map(|s| s.name.clone()));
+            let strokes = l.effects.iter().flat_map(|e| &e.strokes);
+            names.extend(strokes.map(|s| s.name.clone()));
         }
         Maker {
             next: next.0,

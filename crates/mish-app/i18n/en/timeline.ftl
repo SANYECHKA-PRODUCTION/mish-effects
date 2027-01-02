@@ -51,6 +51,9 @@ adjustment-default-name = Adjustment Layer { $n }
 
 solid-default-name = Solid { $n }
 shape-default-name = Shape Layer { $n }
+paint-layer-name = Paint { $n }
+paint-brush = Brush
+paint-eraser = Eraser
 shape-numbered = { $name } { $n }
 shape-group = Group
 shape-rectangle = Rectangle

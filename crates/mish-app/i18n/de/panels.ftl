@@ -190,6 +190,7 @@ prop-path-vertices = { $n ->
        *[other] { $n } Scheitelpunkte
     }
 prop-feather = Weiche Kante
+prop-softness = Weichheit
 prop-expansion = Ausdehnung
 prop-size = Größe
 prop-roundness = Rundheit

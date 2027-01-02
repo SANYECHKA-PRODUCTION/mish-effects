@@ -12,6 +12,7 @@ use crate::effect::Effect;
 use crate::layer::{
     AutoOrient, BlendMode, Layer, LayerKind, Marker, Stretch, Switch, TextPath, TrackMatte, props,
 };
+use crate::paint::Stroke;
 use crate::project::{
     Comp, CompSettings, Footage, Guide, Item, ItemKind, Project, ProjectSettings,
 };
@@ -267,10 +268,37 @@ pub enum Command {
         effect: Id,
         index: usize,
     },
-    /// The name of an effect and whether it is on. It stays the same kind of effect.
+    /// The name of an effect and whether it is on. It stays the same kind of effect and keeps its
+    /// strokes.
     SetEffect {
         at: LayerRef,
         effect: Effect,
+    },
+
+    /// Put a stroke at `index` in the list of an effect that paints, with its properties by name.
+    AddStroke {
+        at: LayerRef,
+        effect: Id,
+        index: usize,
+        stroke: Stroke,
+        props: PropGroup,
+    },
+    RemoveStroke {
+        at: LayerRef,
+        effect: Id,
+        stroke: Id,
+    },
+    MoveStroke {
+        at: LayerRef,
+        effect: Id,
+        stroke: Id,
+        index: usize,
+    },
+    /// The name of a stroke and whether it is seen. It stays one of the same tool.
+    SetStroke {
+        at: LayerRef,
+        effect: Id,
+        stroke: Stroke,
     },
 
     /// Put an animator at `index` in the list of a text. `props` has the properties of it and of
@@ -391,6 +419,9 @@ impl Command {
             AddEffect { .. } => "cmd-new-effect",
             RemoveEffect { .. } => "cmd-delete-effect",
             MoveEffect { .. } | SetEffect { .. } => "cmd-effect",
+            AddStroke { .. } => "cmd-new-stroke",
+            RemoveStroke { .. } => "cmd-delete-stroke",
+            MoveStroke { .. } | SetStroke { .. } => "cmd-stroke",
             SetTextPath { .. } => "cmd-text-path",
             AddAnimator { .. } => "cmd-new-animator",
             RemoveAnimator { .. } => "cmd-delete-animator",
@@ -526,7 +557,7 @@ fn apply_one(cmd: &Command, p: &mut Project) -> Result<(), CmdError> {
             // new ids.
             let shapes = layer.shapes.iter().flat_map(|s| s.walk()).map(|s| s.id);
             let own = layer.masks.iter().map(|m| m.id).chain(shapes);
-            let own = own.chain(layer.effects.iter().map(|e| e.id));
+            let own = own.chain(layer.effects.iter().flat_map(|e| e.ids()));
             let last = own.max().map_or(id.0, |own| own.0.max(id.0));
             p.next_id = p.next_id.max(last.saturating_add(1));
         }
@@ -807,7 +838,7 @@ fn apply_one(cmd: &Command, p: &mut Project) -> Result<(), CmdError> {
                 l.effects.insert(*index, effect.clone());
                 put_group(l, props::EFFECTS, effect.id, own.clone())
             })?;
-            p.next_id = p.next_id.max(effect.id.0.saturating_add(1));
+            after_ids(p, effect.ids());
         }
         RemoveEffect { at, effect } => edit_layer(p, *at, |l| {
             let i = effect_place(l, *effect)?;
@@ -827,7 +858,68 @@ fn apply_one(cmd: &Command, p: &mut Project) -> Result<(), CmdError> {
             if l.effects[i].kind != effect.kind {
                 return Err(CmdError::Invalid("an effect of another kind".into()));
             }
-            l.effects.set(i, effect.clone());
+            let strokes = l.effects[i].strokes.clone();
+            l.effects.set(
+                i,
+                Effect {
+                    strokes,
+                    ..effect.clone()
+                },
+            );
+            Ok(())
+        })?,
+        AddStroke {
+            at,
+            effect,
+            index,
+            stroke,
+            props: own,
+        } => {
+            edit_layer(p, *at, |l| {
+                let all = strokes_of(l, *effect)?;
+                in_list(*index, all.len() + 1, "stroke")?;
+                all.insert(*index, stroke.clone());
+                let mut path = Stroke::group(*effect, stroke.id);
+                path.pop();
+                let list = group_mut(&mut l.props, &path)?;
+                let own = PropNode::Group(own.clone());
+                list.0.insert(stroke.id.0.to_string(), own);
+                Ok(())
+            })?;
+            after_ids(p, std::iter::once(stroke.id));
+        }
+        RemoveStroke { at, effect, stroke } => edit_layer(p, *at, |l| {
+            let all = strokes_of(l, *effect)?;
+            let i = stroke_place(all, *stroke)?;
+            all.remove(i);
+            let last = all.is_empty();
+            let mut path = Stroke::group(*effect, *stroke);
+            if last {
+                path.pop();
+            }
+            l.props.remove(&path);
+            Ok(())
+        })?,
+        MoveStroke {
+            at,
+            effect,
+            stroke,
+            index,
+        } => edit_layer(p, *at, |l| {
+            let all = strokes_of(l, *effect)?;
+            in_list(*index, all.len(), "stroke")?;
+            let i = stroke_place(all, *stroke)?;
+            let s = all.remove(i);
+            all.insert(*index, s);
+            Ok(())
+        })?,
+        SetStroke { at, effect, stroke } => edit_layer(p, *at, |l| {
+            let all = strokes_of(l, *effect)?;
+            let i = stroke_place(all, stroke.id)?;
+            if all[i].tool != stroke.tool {
+                return Err(CmdError::Invalid("a stroke of another tool".into()));
+            }
+            all.set(i, stroke.clone());
             Ok(())
         })?,
         AddAnimator {
@@ -1003,6 +1095,32 @@ fn mask_place(l: &Layer, mask: Id) -> Result<usize, CmdError> {
 fn effect_place(l: &Layer, effect: Id) -> Result<usize, CmdError> {
     let i = l.effects.iter().position(|e| e.id == effect);
     i.ok_or_else(|| CmdError::Invalid(format!("no effect {effect}")))
+}
+
+/// The strokes of an effect.
+fn strokes_of(l: &mut Layer, effect: Id) -> Result<&mut imbl::Vector<Stroke>, CmdError> {
+    let i = effect_place(l, effect)?;
+    let none = || CmdError::Invalid(format!("no effect {effect}"));
+    l.effects
+        .get_mut(i)
+        .map(|e| &mut e.strokes)
+        .ok_or_else(none)
+}
+
+fn stroke_place(all: &imbl::Vector<Stroke>, stroke: Id) -> Result<usize, CmdError> {
+    let i = all.iter().position(|s| s.id == stroke);
+    i.ok_or_else(|| CmdError::Invalid(format!("no stroke {stroke}")))
+}
+
+/// The group at this path, made if it is not there.
+fn group_mut<'a>(g: &'a mut PropGroup, path: &[String]) -> Result<&'a mut PropGroup, CmdError> {
+    path.iter().try_fold(g, |g, name| {
+        let new = || PropNode::Group(PropGroup::default());
+        match g.0.entry(name.clone()).or_insert_with(new) {
+            PropNode::Group(g) => Ok(g),
+            PropNode::Prop(_) => Err(CmdError::Invalid(format!("{name} is not a group"))),
+        }
+    })
 }
 
 fn animator_place(l: &Layer, animator: Id) -> Result<usize, CmdError> {

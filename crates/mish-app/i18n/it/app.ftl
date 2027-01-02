@@ -203,6 +203,7 @@ hint-pen = Clic: angolo. Trascina: punto morbido. Clic sul primo punto: chiudi i
 hint-pick = Clic: prendi il colore da lì. Esc: lascia tutto com’era
 hint-pick-objects = Clic: aggiungi o togli l’oggetto. Esc: termina la scelta
 hint-figure = Trascina per disegnare. Su un livello scelto con immagine diventa una maschera
+hint-paint = Trascina: un tratto sul livello scelto o su uno nuovo. Con Ctrl o Cmd: spessore e morbidezza del pennello
 hint-text = Clic: riga di testo, o dentro una che c’è già. Trascina: riquadro di testo
 hint-ruler = Clic o trascina: vai a un altro momento. Shift: aggancia a fotogrammi chiave e marcatori
 hint-bar = Trascina: sposta il livello nel tempo. Trascina un’estremità: accorcialo, con Alt: dilatalo con i suoi fotogrammi chiave. Shift: aggancia a fotogrammi chiave e marcatori

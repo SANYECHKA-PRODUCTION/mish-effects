@@ -961,8 +961,7 @@ fn from_js(st: &mut State, h: usize, t: Time, v: &Js<'_>) -> Result<Value, Strin
                     in_tangents: points(o, "i")?,
                     out_tangents: points(o, "o")?,
                     closed: o.get("c").ok()?,
-                    feather: Vec::new(),
-                    round: Vec::new(),
+                    ..BezierPath::default()
                 })
             };
             match v.as_object().and_then(read) {

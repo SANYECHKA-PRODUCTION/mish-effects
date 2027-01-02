@@ -190,6 +190,7 @@ prop-path-vertices = { $n ->
        *[other] { $n } vértices
     }
 prop-feather = Calado
+prop-softness = Suavidad
 prop-expansion = Expansión
 prop-size = Tamaño
 prop-roundness = Redondez

@@ -229,6 +229,8 @@ pub const MAX_PROP_DEPTH: usize = 16;
 /// A node of the property tree.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+// Nearly all nodes are properties: a box around each would save nothing and cost an allocation.
+#[allow(clippy::large_enum_variant)]
 pub enum PropNode {
     Group(PropGroup),
     Prop(Property),

@@ -16,6 +16,7 @@ use crate::layer::{
     TextPath, TrackMatte, props,
 };
 use crate::letters::Letters;
+use crate::paint::{PAINT, Stroke, Tool};
 use crate::project::{
     AlphaMode, BitDepth, CompSettings, FieldMode, Footage, FootageMeta, ItemKind, Project,
     ProjectSettings,
@@ -164,6 +165,7 @@ fn value(rng: &mut Rng, kind: ValueKind, layers: &[Id]) -> Value {
             let (vertices, in_tangents, out_tangents) = (pts(), pts(), pts());
             let soft = if rng.chance(30) { n } else { 0 };
             let round = if rng.chance(20) { vertices.len() } else { 0 };
+            let pressed = if rng.chance(20) { vertices.len() } else { 0 };
             Value::Path(BezierPath {
                 vertices,
                 in_tangents,
@@ -171,6 +173,7 @@ fn value(rng: &mut Rng, kind: ValueKind, layers: &[Id]) -> Value {
                 closed: rng.chance(50),
                 feather: (0..soft).map(|_| rng.num()).collect(),
                 round: (0..round).map(|i| f64::from(i as u32 % 3) / 2.0).collect(),
+                pressure: (0..pressed).map(|_| rng.below(9) as f64 / 8.0).collect(),
             })
         }
         ValueKind::Gradient => {
@@ -368,17 +371,73 @@ fn drawing(p: &Project, rng: &mut Rng, at: LayerRef, layer: Option<&Layer>) -> C
     }
 }
 
+/// A random change to the strokes of an effect, which may be one that does not paint.
+fn stroke(p: &Project, rng: &mut Rng, at: LayerRef, of: &Effect) -> Command {
+    let all: Vec<Stroke> = of.strokes.iter().cloned().collect();
+    let (effect, new) = (of.id, p.peek_id());
+    let old = rng
+        .pick(&all)
+        .unwrap_or_else(|| Stroke::new(Id(new.0 + 7), Tool::Brush));
+    match rng.below(7) {
+        0..=3 => {
+            let tool = rng.pick(&Tool::ALL).unwrap_or(Tool::Brush);
+            let mut props = PropGroup::default();
+            for (name, p) in tool.defaults() {
+                if rng.chance(70) {
+                    props.insert(&path(&[name]), Property::new(value(rng, p.kind, &[])));
+                }
+            }
+            if rng.chance(5) {
+                props.insert(&path(&["nonsense"]), Property::new(Value::Scalar(1.0)));
+            }
+            Command::AddStroke {
+                at,
+                effect,
+                index: rng.below(all.len() + 2),
+                // Sometimes one that is there already.
+                stroke: Stroke::new(if rng.chance(95) { new } else { old.id }, tool),
+                props,
+            }
+        }
+        4 => Command::RemoveStroke {
+            at,
+            effect,
+            stroke: old.id,
+        },
+        5 => Command::MoveStroke {
+            at,
+            effect,
+            stroke: old.id,
+            index: rng.below(all.len() + 1),
+        },
+        _ => Command::SetStroke {
+            at,
+            effect,
+            stroke: Stroke {
+                name: rng.name(),
+                visible: rng.chance(70),
+                ..old
+            },
+        },
+    }
+}
+
 /// A random change to the effects of a layer: kinds that this build knows and others, with
 /// parameters that fit and some that do not.
 fn effect(p: &Project, rng: &mut Rng, at: LayerRef, layer: Option<&Layer>) -> Command {
     let all: Vec<Effect> = layer.map_or_else(Vec::new, |l| l.effects.iter().cloned().collect());
+    let paints: Vec<Effect> = all.iter().filter(|e| e.kind == PAINT).cloned().collect();
+    let some = if rng.chance(90) { &paints } else { &all };
+    if let Some(of) = rng.pick(some).filter(|_| rng.chance(60)) {
+        return stroke(p, rng, at, &of);
+    }
     let new = p.peek_id();
     let old = rng
         .pick(&all)
         .unwrap_or_else(|| Effect::new(Id(new.0 + 7), "tint"));
     match rng.below(6) {
         0..=2 => {
-            let kinds = ["tint", "tint", "org.example.unknown", "Not a kind"];
+            let kinds = ["tint", PAINT, "org.example.unknown", "Not a kind"];
             let mut props = PropGroup::default();
             for (name, kind) in [
                 ("amount", ValueKind::Scalar),

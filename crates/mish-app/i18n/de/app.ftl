@@ -203,6 +203,7 @@ hint-pen = Klick: Ecke. Ziehen: glatter Punkt. Klick auf den ersten Punkt schlie
 hint-pick = Klick: Farbe dort aufnehmen. Esc: alles lassen, wie es war
 hint-pick-objects = Klick: Objekt hinzufügen oder entfernen. Esc: Auswahl beenden
 hint-figure = Zum Zeichnen ziehen. Auf einer ausgewählten Ebene mit Bild wird es eine Maske
+hint-paint = Ziehen: ein Strich auf der ausgewählten Ebene oder einer neuen. Mit Ctrl oder Cmd: Breite und Weichheit des Pinsels
 hint-text = Klick: Textzeile oder in eine vorhandene. Ziehen: Rahmen für Text
 hint-ruler = Klicken oder ziehen: zu einer anderen Zeit gehen. Shift: an Keyframes und Marken einrasten
 hint-bar = Ziehen: Ebene in der Zeit verschieben. Am Ende ziehen: kürzen, mit Alt: samt Keyframes dehnen. Shift: an Keyframes und Marken einrasten

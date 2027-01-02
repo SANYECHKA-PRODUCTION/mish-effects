@@ -210,6 +210,7 @@ hint-pen = Click: a corner. Drag: a smooth point. Click the first point to close
 hint-pick = Click: take the colour there. Escape: leave it as it was
 hint-pick-objects = Click: add the object or take it out. Escape: finish choosing
 hint-figure = Drag to draw. On a selected layer with a picture it becomes a mask
+hint-paint = Drag: a stroke on the selected layer, or on a new one. Ctrl or Cmd and drag: how wide and how soft the brush is
 hint-text = Click: a line of text, or into one that is there. Drag: a box for text
 hint-ruler = Click or drag: go to another time. Shift: stick to keyframes and markers
 hint-bar = Drag: move the layer in time. Drag an end: trim it, with Alt: stretch it with its keyframes. Shift: stick to keyframes and markers

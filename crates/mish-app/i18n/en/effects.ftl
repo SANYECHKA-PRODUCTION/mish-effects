@@ -1040,6 +1040,12 @@ effect-numbers-blend-alone = Without the Layer
 effect-numbers-blend-reveal = Reveals the Layer
 effect-numbers-amount = Amount
 
+effect-paint = Paint
+effect-paint-blend = Drawn
+effect-paint-blend-over = Over the Layer
+effect-paint-blend-inside = Where the Layer Is
+effect-paint-blend-alone = Without the Layer
+
 effect-timecode = Timecode
 effect-timecode-format = Format
 effect-timecode-format-timecode = Timecode

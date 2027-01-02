@@ -184,6 +184,7 @@ prop-contents = 内容
 prop-path = 路径
 prop-path-vertices = { $n } 个顶点
 prop-feather = 羽化
+prop-softness = 柔和度
 prop-expansion = 扩展
 prop-size = 大小
 prop-roundness = 圆度

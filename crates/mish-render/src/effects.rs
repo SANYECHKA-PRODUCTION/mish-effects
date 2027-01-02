@@ -8,6 +8,7 @@
 
 use crate::brush::{Rail, Stroke};
 use crate::heard::Heard;
+use crate::paint::Coat;
 use crate::plan::{CompPlan, Key, compose, invert};
 use crate::vector::mask_paths;
 use crate::window::LARGEST;
@@ -76,6 +77,8 @@ pub struct Step {
     pub stroke: Option<Stroke>,
     /// What the pass that fills something fills.
     pub inside: Option<Shape>,
+    /// What the pass that paints lays on, the lowest first.
+    pub coats: Vec<Coat>,
     /// What the pass that listens draws along.
     pub rail: Option<Rail>,
     /// What the pass that listens hears, all of it together.
@@ -260,6 +263,7 @@ pub(crate) fn active(
         let v = Values::new(d, size, get, &color).in_light(linear).on(area);
         let v = v.at(clock, Some(e.id));
         let v = v.with_lines(|id| crate::brush::outline(mask_paths(layer, tau, Some(id)).first()?));
+        let v = v.with_paint(crate::paint::painted(layer, e, tau, &color));
         let one = Picture {
             size: size.map(|n| n.clamp(1.0, f64::from(LARGEST)) as u32),
             scale: [1.0; 2],
@@ -514,6 +518,7 @@ impl Chain {
                 passes.push(Pass::new("fs_half"));
             }
             let (mut stroke, mut rail, mut inside) = (None, None, None);
+            let mut coats = Vec::new();
             let masks = paths.masks;
             for p in &mut passes {
                 if let Some(b) = &p.brush {
@@ -529,6 +534,16 @@ impl Chain {
                 }
                 if let Some(i) = &p.inside {
                     inside = Some(Shape::new(i, map, masks));
+                }
+                if p.paint {
+                    let all = values.painted().iter();
+                    coats = all
+                        .filter_map(|s| Coat::new(s, map, picture.size))
+                        .collect();
+                    // Each is drawn, laid over the others, and put in its place.
+                    let pixels: f64 = coats.iter().map(Coat::pixels).sum();
+                    let whole: f64 = picture.size.iter().map(|n| f64::from(*n)).product();
+                    p.work += 3.0 * pixels / whole;
                 }
                 if let Some((l, a)) = p.sound.and_then(|l| Some((l, l.along?))) {
                     let own = Rail::new(&masks(a.mask), l.count(), map);
@@ -568,6 +583,9 @@ impl Chain {
             if let Some(i) = &inside {
                 i.key(&mut k);
             }
+            for c in &coats {
+                c.key(&mut k);
+            }
             for h in &sounds {
                 h.key(&mut k);
             }
@@ -605,6 +623,7 @@ impl Chain {
                 moments,
                 stroke,
                 inside,
+                coats,
                 rail,
                 sounds,
             });

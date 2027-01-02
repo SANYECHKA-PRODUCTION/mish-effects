@@ -53,6 +53,9 @@ adjustment-default-name = Корректирующий слой { $n }
 
 solid-default-name = Сплошной { $n }
 shape-default-name = Слой фигур { $n }
+paint-layer-name = Рисунок { $n }
+paint-brush = Кисть
+paint-eraser = Ластик
 shape-numbered = { $name } { $n }
 shape-group = Группа
 shape-rectangle = Прямоугольник

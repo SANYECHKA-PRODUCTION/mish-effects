@@ -1040,6 +1040,12 @@ effect-numbers-blend-alone = लेयर के बिना
 effect-numbers-blend-reveal = लेयर को उजागर करे
 effect-numbers-amount = मात्रा
 
+effect-paint = पेंट
+effect-paint-blend = कहाँ बने
+effect-paint-blend-over = लेयर के ऊपर
+effect-paint-blend-inside = सिर्फ़ लेयर पर
+effect-paint-blend-alone = लेयर के बिना
+
 effect-timecode = टाइमकोड
 effect-timecode-format = प्रारूप
 effect-timecode-format-timecode = टाइमकोड

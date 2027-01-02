@@ -740,6 +740,7 @@ impl Panels<'_> {
                     Tool::Pen => "hint-pen",
                     Tool::Text => "hint-text",
                     Tool::Rectangle | Tool::Ellipse | Tool::Polygon | Tool::Star => "hint-figure",
+                    Tool::Brush | Tool::Eraser => "hint-paint",
                 },
             );
         }

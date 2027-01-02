@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Masks, shapes, effects and animators as things to select, copy, move and delete: what the
+//! Masks, shapes, effects, strokes and animators as things to select, copy, move and delete: what the
 //! interface does with them, as commands.
 
 use crate::arrange::free_name;
@@ -7,17 +7,20 @@ use mish_core::animator::{Animator, Selector};
 use mish_core::drawing::{Mask, Shape, ShapeKind, find};
 use mish_core::effect::Effect;
 use mish_core::layer::props;
+use mish_core::paint::{PAINT, Stroke, Tool};
 use mish_core::property::{PropGroup, PropNode};
 use mish_core::value::ValueKind;
 use mish_core::{Command, Id, Layer, LayerKind, LayerRef, Project, Property, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// A mask, a shape or an effect of a layer.
+/// Something in a layer that has a name and properties of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Item {
     Mask(Id),
     Shape(Id),
     Effect(Id),
+    /// A stroke of an effect that paints: the effect, and the stroke.
+    Stroke(Id, Id),
     /// An animator of a text, or one of the selectors in it: their ids are of one kind.
     Animator(Id),
 }
@@ -26,6 +29,7 @@ impl Item {
     pub fn id(self) -> Id {
         match self {
             Item::Mask(id) | Item::Shape(id) | Item::Effect(id) | Item::Animator(id) => id,
+            Item::Stroke(_, id) => id,
         }
     }
 
@@ -35,14 +39,21 @@ impl Item {
             Item::Mask(id) => Mask::prop(id, name),
             Item::Shape(id) => Shape::prop(id, name),
             Item::Effect(id) => Effect::prop(id, name),
+            Item::Stroke(effect, id) => Stroke::prop(effect, id, name),
             Item::Animator(id) => Animator::prop(id, name),
         }
     }
 
     /// The one that a property belongs to, by the property's path.
     pub fn of(path: &[String]) -> Option<Item> {
-        let [all, id, _] = path else { return None };
-        let id = Id(id.parse().ok()?);
+        let number = |id: &String| Some(Id(id.parse().ok()?));
+        let (all, id) = match path {
+            [_, effect, strokes, id, _] if strokes == props::STROKES => {
+                return Some(Item::Stroke(number(effect)?, number(id)?));
+            }
+            [all, id, _] => (all, number(id)?),
+            _ => return None,
+        };
         match all.as_str() {
             props::MASKS => Some(Item::Mask(id)),
             props::SHAPES => Some(Item::Shape(id)),
@@ -61,6 +72,10 @@ pub fn effect(l: &Layer, id: Id) -> Option<&Effect> {
     l.effects.iter().find(|e| e.id == id)
 }
 
+pub fn stroke(l: &Layer, of: Id, id: Id) -> Option<&Stroke> {
+    effect(l, of)?.stroke(id)
+}
+
 pub fn animator(l: &Layer, id: Id) -> Option<&Animator> {
     l.animators.iter().find(|a| a.id == id)
 }
@@ -72,13 +87,14 @@ pub fn selector(l: &Layer, id: Id) -> Option<(&Animator, &Selector)> {
     all.find(|(_, s)| s.id == id)
 }
 
-/// Its name, if the layer has it. That of an effect or a selector is empty until the user gives
-/// it one.
+/// Its name, if the layer has it. That of an effect, a stroke or a selector is empty until the user
+/// gives it one.
 pub fn name(l: &Layer, item: Item) -> Option<&str> {
     match item {
         Item::Mask(id) => mask(l, id).map(|m| m.name.as_str()),
         Item::Shape(id) => find(&l.shapes, id).map(|s| s.name.as_str()),
         Item::Effect(id) => effect(l, id).map(|e| e.name.as_str()),
+        Item::Stroke(of, id) => stroke(l, of, id).map(|s| s.name.as_str()),
         Item::Animator(id) => {
             let own = animator(l, id).map(|a| a.name.as_str());
             own.or_else(|| selector(l, id).map(|(_, s)| s.name.as_str()))
@@ -92,6 +108,7 @@ pub fn is_free(l: &Layer, item: Item) -> bool {
         Item::Mask(id) => mask(l, id).is_some_and(|m| !m.locked),
         Item::Shape(id) => find(&l.shapes, id).is_some(),
         Item::Effect(id) => effect(l, id).is_some(),
+        Item::Stroke(of, id) => stroke(l, of, id).is_some(),
         Item::Animator(id) => animator(l, id).is_some() || selector(l, id).is_some(),
     }
 }
@@ -111,6 +128,11 @@ pub fn rename(at: LayerRef, l: &Layer, item: Item, name: &str) -> Option<Command
         Item::Effect(id) => effect(l, id).map(|e| Command::SetEffect {
             at,
             effect: Effect { name, ..e.clone() },
+        }),
+        Item::Stroke(effect, id) => stroke(l, effect, id).map(|s| Command::SetStroke {
+            at,
+            effect,
+            stroke: Stroke { name, ..s.clone() },
         }),
         Item::Animator(id) => {
             let mut new = animator(l, id)
@@ -175,7 +197,7 @@ fn siblings(l: &Layer, parent: Option<Id>) -> Option<Vec<Id>> {
 
 /// Those of `items` the layer has, masks, effects and animators first, in the order of its lists.
 /// Shapes in a group that is among them go with it and are left out, as selectors are whose
-/// animator is.
+/// animator is, and strokes whose effect is.
 pub fn tops(l: &Layer, items: &BTreeSet<Item>) -> Vec<Item> {
     fn shapes<'a>(
         list: impl Iterator<Item = &'a Shape>,
@@ -192,8 +214,14 @@ pub fn tops(l: &Layer, items: &BTreeSet<Item>) -> Vec<Item> {
     }
     let masks = l.masks.iter().map(|m| Item::Mask(m.id));
     let mut out: Vec<Item> = masks.filter(|m| items.contains(m)).collect();
-    let effects = l.effects.iter().map(|e| Item::Effect(e.id));
-    out.extend(effects.filter(|e| items.contains(e)));
+    for e in &l.effects {
+        if items.contains(&Item::Effect(e.id)) {
+            out.push(Item::Effect(e.id));
+        } else {
+            let own = e.strokes.iter().map(|s| Item::Stroke(e.id, s.id));
+            out.extend(own.filter(|s| items.contains(s)));
+        }
+    }
     for a in &l.animators {
         if items.contains(&Item::Animator(a.id)) {
             out.push(Item::Animator(a.id));
@@ -214,6 +242,7 @@ pub fn remove(at: LayerRef, l: &Layer, items: &BTreeSet<Item>) -> Vec<Command> {
             Item::Mask(mask) => Some(Command::RemoveMask { at, mask }),
             Item::Shape(shape) => Some(Command::RemoveShape { at, shape }),
             Item::Effect(effect) => Some(Command::RemoveEffect { at, effect }),
+            Item::Stroke(effect, stroke) => Some(Command::RemoveStroke { at, effect, stroke }),
             Item::Animator(animator) if self::animator(l, animator).is_some() => {
                 Some(Command::RemoveAnimator { at, animator })
             }
@@ -232,7 +261,7 @@ pub fn remove(at: LayerRef, l: &Layer, items: &BTreeSet<Item>) -> Vec<Command> {
     out
 }
 
-/// Where a mask, a shape, an effect or an animator goes in its list.
+/// Where one of them goes in its list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shift {
     Up,
@@ -270,12 +299,13 @@ fn shifted(list: &[Id], chosen: &[Id], how: Shift) -> Vec<Id> {
 /// Commands that move them within the lists they are in.
 pub fn shift(at: LayerRef, l: &Layer, items: &BTreeSet<Item>, how: Shift) -> Vec<Command> {
     let (mut masks, mut shapes, mut effects) = (Vec::new(), Vec::new(), Vec::new());
-    let mut animators = Vec::new();
+    let (mut animators, mut strokes) = (Vec::new(), Vec::new());
     for item in tops(l, items).into_iter().filter(|i| is_free(l, *i)) {
         match item {
             Item::Mask(id) => masks.push(id),
             Item::Shape(id) => shapes.push(id),
             Item::Effect(id) => effects.push(id),
+            Item::Stroke(_, id) => strokes.push((item, id)),
             Item::Animator(id) => animators.push(id),
         }
     }
@@ -288,6 +318,22 @@ pub fn shift(at: LayerRef, l: &Layer, items: &BTreeSet<Item>, how: Shift) -> Vec
     reorder(&all, &shifted(&all, &effects, how), |effect, index| {
         out.push(Command::MoveEffect { at, effect, index });
     });
+    for e in &l.effects {
+        let all: Vec<Id> = e.strokes.iter().map(|s| s.id).collect();
+        let own = strokes
+            .iter()
+            .filter(|(i, id)| *i == Item::Stroke(e.id, *id));
+        let own: Vec<Id> = own.map(|(_, id)| *id).collect();
+        reorder(&all, &shifted(&all, &own, how), |stroke, index| {
+            let effect = e.id;
+            out.push(Command::MoveStroke {
+                at,
+                effect,
+                stroke,
+                index,
+            });
+        });
+    }
     let all: Vec<Id> = l.animators.iter().map(|a| a.id).collect();
     reorder(&all, &shifted(&all, &animators, how), |animator, index| {
         out.push(Command::MoveAnimator {
@@ -351,7 +397,7 @@ pub fn move_into(
         .into_iter()
         .filter_map(|i| match i {
             Item::Shape(id) => Some(id),
-            Item::Mask(_) | Item::Effect(_) | Item::Animator(_) => None,
+            _ => None,
         })
         .collect();
     let around = parent.map(|p| [parents(l, p), vec![p]].concat());
@@ -411,6 +457,29 @@ pub fn move_effects(at: LayerRef, l: &Layer, items: &BTreeSet<Item>, index: usiz
     out
 }
 
+/// The same for the strokes of an effect.
+pub fn move_strokes(
+    at: LayerRef,
+    l: &Layer,
+    items: &BTreeSet<Item>,
+    effect: Id,
+    index: usize,
+) -> Vec<Command> {
+    let own = self::effect(l, effect).into_iter().flat_map(|e| &e.strokes);
+    let all: Vec<Id> = own.map(|s| s.id).collect();
+    let moves = |id: &Id| items.contains(&Item::Stroke(effect, *id));
+    let mut out = Vec::new();
+    reorder(&all, &together(&all, moves, index), |stroke, index| {
+        out.push(Command::MoveStroke {
+            at,
+            effect,
+            stroke,
+            index,
+        });
+    });
+    out
+}
+
 /// The same for animators. Selectors stay where they are.
 pub fn move_animators(
     at: LayerRef,
@@ -441,12 +510,13 @@ fn together(all: &[Id], moves: impl Fn(&Id) -> bool, index: usize) -> Vec<Id> {
     [part(above, false), part(all, true), part(below, false)].concat()
 }
 
-/// Masks, shapes, effects and animators taken out of a layer with their properties and keyframes.
+/// What is taken out of a layer, with its properties and keyframes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DrawClip {
     masks: Vec<(Mask, PropGroup)>,
     shapes: Vec<(Shape, PropGroup)>,
     effects: Vec<(Effect, PropGroup)>,
+    strokes: Vec<(Stroke, PropGroup)>,
     /// The properties are in a group for each id.
     animators: Vec<(Animator, PropGroup)>,
 }
@@ -485,6 +555,7 @@ impl DrawClip {
         self.masks.is_empty()
             && self.shapes.is_empty()
             && self.effects.is_empty()
+            && self.strokes.is_empty()
             && self.animators.is_empty()
     }
 
@@ -495,8 +566,17 @@ impl DrawClip {
             "" => e.kind.as_str(),
             name => name,
         });
+        let strokes = self
+            .strokes
+            .iter()
+            .map(|(s, _)| match (&s.name[..], s.tool) {
+                ("", Tool::Brush) => "brush",
+                ("", Tool::Eraser) => "eraser",
+                (name, _) => name,
+            });
         let animators = self.animators.iter().map(|(a, _)| a.name.as_str());
-        masks.chain(shapes).chain(effects).chain(animators)
+        let drawn = masks.chain(shapes).chain(effects).chain(strokes);
+        drawn.chain(animators)
     }
 
     fn of(l: &Layer, item: Item) -> DrawClip {
@@ -514,6 +594,12 @@ impl DrawClip {
             Item::Effect(id) => {
                 let own = own_props(l, props::EFFECTS, id);
                 clip.effects.extend(effect(l, id).map(|e| (e.clone(), own)));
+            }
+            Item::Stroke(of, id) => {
+                let group = group_at(&l.props, &Stroke::group(of, id));
+                let own = group.cloned().unwrap_or_default();
+                clip.strokes
+                    .extend(stroke(l, of, id).map(|s| (s.clone(), own)));
             }
             Item::Animator(id) => {
                 if let Some(a) = animator(l, id) {
@@ -565,6 +651,14 @@ impl DrawClip {
             (e, own)
         });
         let effects = effects.collect();
+        let strokes = self.strokes.iter().map(|(s, own)| {
+            let stroke = Stroke {
+                id: id(),
+                ..s.clone()
+            };
+            (stroke, own.clone())
+        });
+        let strokes = strokes.collect();
         let animators = self.animators.iter().map(|(a, own)| {
             let mut a = a.clone();
             let mut new = PropGroup::default();
@@ -580,6 +674,7 @@ impl DrawClip {
         DrawClip {
             animators: animators.collect(),
             effects,
+            strokes,
             shapes,
             masks,
         }
@@ -596,15 +691,18 @@ fn renamed(own: &mut PropGroup, to: impl Fn(&Value) -> Value) {
     }
 }
 
+/// The group at this path.
+fn group_at<'a>(g: &'a PropGroup, path: &[String]) -> Option<&'a PropGroup> {
+    path.iter().try_fold(g, |g, name| match g.0.get(name) {
+        Some(PropNode::Group(g)) => Some(g),
+        _ => None,
+    })
+}
+
 /// The properties of a mask or a shape alone.
 fn own_props(l: &Layer, all: &str, id: Id) -> PropGroup {
-    match l.props.0.get(all) {
-        Some(PropNode::Group(g)) => match g.0.get(&id.0.to_string()) {
-            Some(PropNode::Group(own)) => own.clone(),
-            _ => PropGroup::default(),
-        },
-        _ => PropGroup::default(),
-    }
+    let own = group_at(&l.props, &[all.to_owned(), id.0.to_string()]);
+    own.cloned().unwrap_or_default()
 }
 
 /// The properties of a shape and of all in it, a group for each by its id.
@@ -639,13 +737,25 @@ pub fn copy(l: &Layer, items: &BTreeSet<Item>) -> DrawClip {
         clip.masks.extend(one.masks);
         clip.shapes.extend(one.shapes);
         clip.effects.extend(one.effects);
+        clip.strokes.extend(one.strokes);
         clip.animators.extend(one.animators);
     }
     clip
 }
 
-/// Commands, and the masks, shapes, effects and animators they add.
+/// Commands, and what they add.
 pub type Added = (Vec<Command>, Vec<Item>);
+
+/// Where what is put into a layer goes in its lists.
+#[derive(Clone, Copy, Debug, Default)]
+struct Places {
+    mask: usize,
+    shape: (Option<Id>, usize),
+    effect: usize,
+    /// The effect that gets strokes. None: a new one after all others.
+    stroke: Option<(Id, usize)>,
+    animator: usize,
+}
 
 /// Puts what it is given into a layer, with new ids and names that are not taken.
 struct Inserter<'a> {
@@ -661,6 +771,8 @@ impl Inserter<'_> {
         let shapes = l.shapes.iter().flat_map(Shape::walk);
         let names = l.masks.iter().map(|m| m.name.clone());
         let names = names.chain(l.effects.iter().map(|e| e.name.clone()));
+        let strokes = l.effects.iter().flat_map(|e| &e.strokes);
+        let names = names.chain(strokes.map(|s| s.name.clone()));
         let names = names.chain(l.animators.iter().map(|a| a.name.clone()));
         Inserter {
             at,
@@ -677,19 +789,13 @@ impl Inserter<'_> {
         name
     }
 
-    fn put(
-        &mut self,
-        clip: &DrawClip,
-        mask_at: usize,
-        shape_at: (Option<Id>, usize),
-        effect_at: usize,
-        animator_at: usize,
-    ) {
+    fn put(&mut self, clip: &DrawClip, to: Places) {
         let at = self.at;
         let DrawClip {
             masks,
             shapes,
             effects,
+            strokes,
             animators,
         } = clip.fresh(&mut self.next);
         // Only texts have letters to move.
@@ -701,7 +807,7 @@ impl Inserter<'_> {
             self.out.1.push(Item::Animator(animator.id));
             self.out.0.push(Command::AddAnimator {
                 at,
-                index: animator_at + n,
+                index: to.animator + n,
                 animator,
                 props,
             });
@@ -714,8 +820,34 @@ impl Inserter<'_> {
             self.out.1.push(Item::Effect(effect.id));
             self.out.0.push(Command::AddEffect {
                 at,
-                index: effect_at + n,
+                index: to.effect + n,
                 effect,
+                props,
+            });
+        }
+        let mut stroke_at = to.stroke;
+        for (n, (mut stroke, props)) in strokes.into_iter().enumerate() {
+            if !stroke.name.is_empty() {
+                stroke.name = self.name(&stroke.name);
+            }
+            let (effect, first) = *stroke_at.get_or_insert_with(|| {
+                let effect = Effect::new(Id(self.next), PAINT);
+                self.next += 1;
+                let new = (effect.id, 0);
+                self.out.0.push(Command::AddEffect {
+                    at,
+                    index: self.l.effects.len(),
+                    effect,
+                    props: PropGroup::default(),
+                });
+                new
+            });
+            self.out.1.push(Item::Stroke(effect, stroke.id));
+            self.out.0.push(Command::AddStroke {
+                at,
+                effect,
+                index: first + n,
+                stroke,
                 props,
             });
         }
@@ -726,7 +858,7 @@ impl Inserter<'_> {
             self.out.1.push(Item::Mask(mask.id));
             self.out.0.push(Command::AddMask {
                 at,
-                index: mask_at + n,
+                index: to.mask + n,
                 mask,
                 props,
             });
@@ -735,7 +867,7 @@ impl Inserter<'_> {
         if self.l.kind != LayerKind::Shape {
             return;
         }
-        let (parent, first) = shape_at;
+        let (parent, first) = to.shape;
         for (n, (mut shape, props)) in shapes.into_iter().enumerate() {
             shape.name = self.name(&shape.name);
             self.out.1.push(Item::Shape(shape.id));
@@ -752,6 +884,7 @@ impl Inserter<'_> {
 
 /// Put copied masks after the last chosen one, or after all, and copied shapes above the
 /// topmost chosen one, or on top of all. Effects go after the last chosen one, or after all.
+/// Strokes go above the topmost chosen one, or on top of those of the last effect that paints.
 pub fn paste(
     p: &Project,
     at: LayerRef,
@@ -770,7 +903,16 @@ pub fn paste(
         .rposition(|m| chosen.contains(&Item::Mask(m.id)));
     let above = chosen.iter().find_map(|i| match i {
         Item::Shape(id) => place(l, *id),
-        Item::Mask(_) | Item::Effect(_) | Item::Animator(_) => None,
+        _ => None,
+    });
+    let painted = chosen.iter().find_map(|i| match i {
+        Item::Stroke(of, id) => Some((*of, stroke_index(l, *of, *id))),
+        Item::Effect(id) if effect(l, *id)?.kind == PAINT => Some((*id, 0)),
+        _ => None,
+    });
+    let painted = painted.or_else(|| {
+        let mut all = l.effects.iter().rev();
+        Some((all.find(|e| e.kind == PAINT)?.id, 0))
     });
     let last = l
         .effects
@@ -781,44 +923,48 @@ pub fn paste(
         .iter()
         .rposition(|a| a.ids().any(|id| chosen.contains(&Item::Animator(id))));
     let mut to = Inserter::new(p, at, l);
-    to.put(
-        clip,
-        after.map_or(l.masks.len(), |i| i + 1),
-        above.unwrap_or((None, 0)),
-        last.map_or(l.effects.len(), |i| i + 1),
-        animator.map_or(l.animators.len(), |i| i + 1),
-    );
+    let places = Places {
+        mask: after.map_or(l.masks.len(), |i| i + 1),
+        shape: above.unwrap_or_default(),
+        effect: last.map_or(l.effects.len(), |i| i + 1),
+        stroke: painted,
+        animator: animator.map_or(l.animators.len(), |i| i + 1),
+    };
+    to.put(clip, places);
     to.out
 }
 
-/// A copy of each: masks and effects right after it, as they work in turn, and shapes right
-/// above it.
+/// The place of a stroke in its effect.
+fn stroke_index(l: &Layer, of: Id, id: Id) -> usize {
+    let all = effect(l, of).into_iter().flat_map(|e| &e.strokes);
+    all.map(|s| s.id).position(|s| s == id).unwrap_or(0)
+}
+
+/// A copy of each: masks and effects right after it, as they work in turn, and shapes and strokes
+/// right above it.
 pub fn duplicate(p: &Project, at: LayerRef, l: &Layer, items: &BTreeSet<Item>) -> Added {
     let mut to = Inserter::new(p, at, l);
     // From the end, so that the places of the others stay what they are.
     for item in tops(l, items).into_iter().rev() {
-        let clip = DrawClip::of(l, item);
+        let mut places = Places::default();
         match item {
             Item::Mask(id) => {
-                let i = l.masks.iter().position(|m| m.id == id).unwrap_or(0);
-                to.put(&clip, i + 1, (None, 0), 0, 0);
+                let i = l.masks.iter().position(|m| m.id == id);
+                places.mask = i.map_or(0, |i| i + 1);
             }
-            Item::Shape(id) => {
-                let i = place(l, id).unwrap_or((None, 0));
-                to.put(&clip, 0, i, 0, 0);
-            }
+            Item::Shape(id) => places.shape = place(l, id).unwrap_or_default(),
             Item::Effect(id) => {
-                let i = l.effects.iter().position(|e| e.id == id).unwrap_or(0);
-                to.put(&clip, 0, (None, 0), i + 1, 0);
+                let i = l.effects.iter().position(|e| e.id == id);
+                places.effect = i.map_or(0, |i| i + 1);
             }
+            Item::Stroke(of, id) => places.stroke = Some((of, stroke_index(l, of, id))),
+            // A selector alone is not in the clip, and stays the only one of its kind.
             Item::Animator(id) => {
-                // A selector alone stays the only one of its kind.
                 let i = l.animators.iter().position(|a| a.id == id);
-                if let Some(i) = i {
-                    to.put(&clip, 0, (None, 0), 0, i + 1);
-                }
+                places.animator = i.map_or(0, |i| i + 1);
             }
         }
+        to.put(&DrawClip::of(l, item), places);
     }
     to.out.1.reverse();
     to.out
@@ -834,7 +980,7 @@ pub fn group(
 ) -> Option<(Vec<Command>, Item)> {
     let shapes = tops(l, items).into_iter().filter_map(|i| match i {
         Item::Shape(id) => Some(id),
-        Item::Mask(_) | Item::Effect(_) | Item::Animator(_) => None,
+        _ => None,
     });
     let shapes: Vec<Id> = shapes.collect();
     let (parent, index) = place(l, *shapes.first()?)?;
@@ -1010,6 +1156,132 @@ mod tests {
 
     fn mask_set(masks: &[u64]) -> BTreeSet<Item> {
         masks.iter().map(|id| Item::Mask(Id(*id))).collect()
+    }
+
+    /// The same with two effects that paint, 50 with the strokes 53, 52 and 51 from the top, and
+    /// 60 with 61.
+    fn painted() -> Project {
+        let mut p = project();
+        let add = |effect: u64, id: u64| Command::AddStroke {
+            at: AT,
+            effect: Id(effect),
+            index: 0,
+            stroke: Stroke {
+                name: format!("Brush {id}"),
+                ..Stroke::new(Id(id), Tool::Brush)
+            },
+            props: Stroke::props(Tool::Brush, BezierPath::default()),
+        };
+        let effect = |index: usize, id: u64| Command::AddEffect {
+            at: AT,
+            index,
+            effect: Effect::new(Id(id), PAINT),
+            props: PropGroup::default(),
+        };
+        let all = [
+            effect(0, 50),
+            add(50, 51),
+            add(50, 52),
+            add(50, 53),
+            effect(1, 60),
+            add(60, 61),
+        ];
+        p = after(&p, all.into());
+        let key = Keyframe::linear(Time(7), Value::Scalar(3.0), 1);
+        let set = Command::SetKey {
+            at: AT,
+            path: Stroke::prop(Id(50), Id(52), props::STROKE_WIDTH),
+            key,
+        };
+        after(&p, vec![set])
+    }
+
+    fn strokes(l: &Layer) -> Vec<Vec<u64>> {
+        let of = |e: &Effect| e.strokes.iter().map(|s| s.id.0).collect();
+        l.effects.iter().map(of).collect()
+    }
+
+    fn stroke_set(of: u64, all: &[u64]) -> BTreeSet<Item> {
+        all.iter().map(|id| Item::Stroke(Id(of), Id(*id))).collect()
+    }
+
+    #[test]
+    fn strokes_move_go_and_are_named_like_the_rest() {
+        let p = painted();
+        let l = layer(&p);
+        let one = Item::Stroke(Id(50), Id(52));
+        assert_eq!(Item::of(&one.prop(props::PATH)), Some(one));
+        assert_eq!((name(l, one), is_free(l, one)), (Some("Brush 52"), true));
+        for (how, want) in [
+            (Shift::Up, [52, 53, 51]),
+            (Shift::Down, [53, 51, 52]),
+            (Shift::Bottom, [53, 51, 52]),
+            (Shift::Top, [52, 53, 51]),
+        ] {
+            let p = after(&p, shift(AT, l, &[one].into(), how));
+            assert_eq!(strokes(layer(&p)), [want.to_vec(), vec![61]], "{how:?}");
+        }
+        let both = stroke_set(50, &[51, 53]);
+        let moved = after(&p, move_strokes(AT, l, &both, Id(50), 1));
+        assert_eq!(strokes(layer(&moved))[0], [53, 51, 52]);
+        let gone = after(&p, remove(AT, l, &both));
+        assert_eq!(strokes(layer(&gone)), [vec![52], vec![61]]);
+        // With their effect they go as one.
+        let mut all = both;
+        all.insert(Item::Effect(Id(50)));
+        assert_eq!(tops(l, &all), [Item::Effect(Id(50))]);
+        let gone = after(&p, remove(AT, l, &all));
+        assert_eq!(strokes(layer(&gone)), [vec![61]]);
+    }
+
+    #[test]
+    fn strokes_are_copied_with_their_keyframes() {
+        let p = painted();
+        let l = layer(&p);
+        let keys = |l: &Layer, item: Item| {
+            let p = l.props.get(&item.prop(props::STROKE_WIDTH));
+            p.map(|p| p.keys.len())
+        };
+        // Right above itself.
+        let (commands, new) = duplicate(&p, AT, l, &stroke_set(50, &[52]));
+        let copied = after(&p, commands);
+        let now = layer(&copied);
+        assert_eq!(strokes(now)[0], [53, new[0].id().0, 52, 51]);
+        assert_eq!(keys(now, new[0]), Some(1));
+        assert_eq!(name(now, new[0]), Some("Brush 54"), "53 is taken");
+        // A copy of the whole effect has strokes of its own.
+        let (commands, new) = duplicate(&p, AT, l, &[Item::Effect(Id(50))].into());
+        let twice = after(&p, commands);
+        let Item::Effect(made) = new[0] else {
+            panic!("{new:?}");
+        };
+        let cut = vec![Command::RemoveEffect {
+            at: AT,
+            effect: Id(50),
+        }];
+        let alone = after(&twice, cut);
+        assert_eq!(strokes(layer(&alone)), [vec![53, 52, 51], vec![61]]);
+        assert_eq!(keys(layer(&alone), Item::Stroke(made, Id(52))), Some(1));
+
+        let clip = copy(l, &stroke_set(50, &[52, 53]));
+        // Above the chosen one, or on top of what was painted last.
+        for (chosen, effect, at) in [
+            (stroke_set(50, &[51]), 0, 2),
+            ([Item::Effect(Id(50))].into(), 0, 0),
+            (BTreeSet::new(), 1, 0),
+        ] {
+            let (commands, new) = paste(&p, AT, l, &clip, &chosen);
+            let pasted = after(&p, commands);
+            let ids: Vec<u64> = new.iter().map(|i| i.id().0).collect();
+            assert_eq!(strokes(layer(&pasted))[effect][at..at + 2], ids);
+        }
+        // A layer without paint gets an effect for them.
+        let bare = project();
+        let (commands, new) = paste(&bare, AT, layer(&bare), &clip, &BTreeSet::new());
+        let pasted = after(&bare, commands);
+        let now = layer(&pasted);
+        assert_eq!((now.effects.len(), now.effects[0].strokes.len()), (1, 2));
+        assert_eq!(keys(now, new[1]), Some(1));
     }
 
     #[test]

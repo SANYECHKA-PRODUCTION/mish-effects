@@ -1041,6 +1041,12 @@ effect-numbers-blend-alone = Без шару
 effect-numbers-blend-reveal = Проявляє шар
 effect-numbers-amount = Величина
 
+effect-paint = Малювання пензлем
+effect-paint-blend = Малювати
+effect-paint-blend-over = Поверх шару
+effect-paint-blend-inside = Лише на шарі
+effect-paint-blend-alone = Без шару
+
 effect-timecode = Таймкод
 effect-timecode-format = Формат
 effect-timecode-format-timecode = Таймкод

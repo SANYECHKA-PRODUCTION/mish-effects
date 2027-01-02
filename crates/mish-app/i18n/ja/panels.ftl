@@ -184,6 +184,7 @@ prop-contents = コンテンツ
 prop-path = パス
 prop-path-vertices = { $n } 個の頂点
 prop-feather = 境界のぼかし
+prop-softness = 柔らかさ
 prop-expansion = 拡張
 prop-size = サイズ
 prop-roundness = 丸み

@@ -184,6 +184,7 @@ prop-contents = Мазмұны
 prop-path = Контур
 prop-path-vertices = { $n } төбе
 prop-feather = Жиек жұмсарту
+prop-softness = Жұмсақтық
 prop-expansion = Кеңейту
 prop-size = Өлшемі
 prop-roundness = Дөңгелектігі

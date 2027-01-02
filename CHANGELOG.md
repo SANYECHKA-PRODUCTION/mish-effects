@@ -2,6 +2,7 @@
 
 ## Next
 
+- A brush and an eraser paint on a layer, right in the viewer, and with nothing selected on a new one. Every stroke stays a stroke: its path, width, softness, colour and opacity are changed later and have keyframes, and it is hidden, copied, put in another order or deleted in the timeline. `B` and `X` take the tools, `-` and `=` change the width, with Shift the softness, as a drag with Ctrl or Cmd does (ADR 065).
 - Windows that open over the program, from the settings to the questions before something is lost, are moved aside by their title, to see what is behind them. One stays where it was put, also when it is opened again, and never leaves the screen for good; a double click on its title brings it back.
 - What is not wanted any more is deleted where it lies: a bin at the end of its row takes a layer, a mask, a shape, an animator or an effect in the timeline, an effect in its panel and an item of the project. On one of several that are selected it takes all of them, a locked one stays, and the bin in the bar of the timeline does what the Delete key does. The status bar says what went, and one Undo brings it back.
 - Undo and Redo leave nothing selected that is gone, which kept Delete, Cut and Split from doing anything, and keyframes that they move stay selected. While a text is typed, such as the name of a layer, the keys that act on the selection do nothing to it: ⌘D or Ctrl+D duplicated the layer.

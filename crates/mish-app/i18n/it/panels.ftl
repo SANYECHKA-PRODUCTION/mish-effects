@@ -190,6 +190,7 @@ prop-path-vertices = { $n ->
        *[other] { $n } vertici
     }
 prop-feather = Sfumatura
+prop-softness = Morbidezza
 prop-expansion = Espansione
 prop-size = Dimensione
 prop-roundness = Rotondità

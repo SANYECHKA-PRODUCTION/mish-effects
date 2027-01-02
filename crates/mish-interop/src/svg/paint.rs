@@ -73,9 +73,7 @@ pub(super) fn moved(p: &BezierPath, by: Affine) -> BezierPath {
         vertices: p.vertices.iter().map(at).collect(),
         in_tangents: p.in_tangents.iter().map(along).collect(),
         out_tangents: p.out_tangents.iter().map(along).collect(),
-        closed: p.closed,
-        feather: p.feather.clone(),
-        round: p.round.clone(),
+        ..p.clone()
     }
 }
 

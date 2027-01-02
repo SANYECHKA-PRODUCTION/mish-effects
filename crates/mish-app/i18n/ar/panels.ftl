@@ -184,6 +184,7 @@ prop-contents = المحتويات
 prop-path = المسار
 prop-path-vertices = الرؤوس: { $n }
 prop-feather = تنعيم الحواف
+prop-softness = النعومة
 prop-expansion = التوسيع
 prop-size = الحجم
 prop-roundness = الاستدارة

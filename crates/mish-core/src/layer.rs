@@ -347,6 +347,11 @@ pub mod props {
     pub const MASKS: &str = "masks";
     /// The group of a layer's effects, each a group named by its id.
     pub const EFFECTS: &str = "effects";
+    /// The group of the strokes of an effect, each a group named by its id. It is among the
+    /// parameters of the effect.
+    pub const STROKES: &str = "strokes";
+    /// The part of a brush, in percent, over which it goes to nothing towards its edge.
+    pub const SOFTNESS: &str = "softness";
     /// The group of a text's animators and of their selectors, each a group named by its id.
     pub const ANIMATORS: &str = "animators";
     pub const OFFSET: &str = "offset";

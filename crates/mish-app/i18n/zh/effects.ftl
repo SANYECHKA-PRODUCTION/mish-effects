@@ -1039,6 +1039,12 @@ effect-numbers-blend-alone = 不含图层
 effect-numbers-blend-reveal = 显露图层
 effect-numbers-amount = 数量
 
+effect-paint = 绘画
+effect-paint-blend = 绘制方式
+effect-paint-blend-over = 在图层上方
+effect-paint-blend-inside = 仅在图层范围内
+effect-paint-blend-alone = 不含图层
+
 effect-timecode = 时间码
 effect-timecode-format = 格式
 effect-timecode-format-timecode = 时间码

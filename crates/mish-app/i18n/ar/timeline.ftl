@@ -51,6 +51,9 @@ adjustment-default-name = طبقة ضبط { $n }
 
 solid-default-name = لون { $n }
 shape-default-name = طبقة شكل { $n }
+paint-layer-name = رسم { $n }
+paint-brush = فرشاة
+paint-eraser = ممحاة
 shape-numbered = { $name } { $n }
 shape-group = مجموعة
 shape-rectangle = مستطيل

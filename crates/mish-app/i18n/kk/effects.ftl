@@ -1040,6 +1040,12 @@ effect-numbers-blend-alone = Қабатсыз
 effect-numbers-blend-reveal = Қабатты ашады
 effect-numbers-amount = Шамасы
 
+effect-paint = Қылқаламмен салу
+effect-paint-blend = Салынуы
+effect-paint-blend-over = Қабаттың үстіне
+effect-paint-blend-inside = Тек қабатта
+effect-paint-blend-alone = Қабатсыз
+
 effect-timecode = Таймкод
 effect-timecode-format = Пішім
 effect-timecode-format-timecode = Таймкод

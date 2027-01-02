@@ -5,6 +5,7 @@
 
 pub mod feather;
 pub mod geometry;
+pub mod hand;
 pub mod ops;
 pub mod raster;
 pub mod scene;

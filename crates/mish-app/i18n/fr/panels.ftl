@@ -190,6 +190,7 @@ prop-path-vertices = { $n ->
        *[other] { $n } sommets
     }
 prop-feather = Contour progressif
+prop-softness = Douceur
 prop-expansion = Expansion
 prop-size = Taille
 prop-roundness = Arrondi

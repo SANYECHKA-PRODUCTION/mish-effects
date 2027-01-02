@@ -184,6 +184,7 @@ prop-contents = 내용
 prop-path = 패스
 prop-path-vertices = 꼭짓점 { $n }개
 prop-feather = 페더
+prop-softness = 부드러움
 prop-expansion = 확장
 prop-size = 크기
 prop-roundness = 원형률

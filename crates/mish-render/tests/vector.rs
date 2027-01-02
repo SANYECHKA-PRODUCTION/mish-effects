@@ -23,8 +23,7 @@ fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> BezierPath {
         in_tangents: vec![[0.0; 2]; 4],
         out_tangents: vec![[0.0; 2]; 4],
         closed: true,
-        feather: Vec::new(),
-        round: Vec::new(),
+        ..BezierPath::default()
     }
 }
 
@@ -797,16 +796,14 @@ fn degenerate_shapes_and_masks_draw_nothing_and_break_nothing() {
         in_tangents: vec![[0.0; 2]; 2],
         out_tangents: vec![[0.0; 2]; 2],
         closed: true,
-        feather: Vec::new(),
-        round: Vec::new(),
+        ..BezierPath::default()
     };
     let dot = BezierPath {
         vertices: vec![[5.0, 5.0]],
         in_tangents: vec![[0.0; 2]],
         out_tangents: vec![[0.0; 2]],
         closed: true,
-        feather: Vec::new(),
-        round: Vec::new(),
+        ..BezierPath::default()
     };
     let huge = rect(-1e12, -1e12, 1e12, 1e12);
     for (path, left) in [
@@ -918,8 +915,7 @@ fn an_animated_mask_in_4k_keeps_up() {
             in_tangents: vec![[20.0, -20.0]; 40],
             out_tangents: vec![[-20.0, 20.0]; 40],
             closed: true,
-            feather: Vec::new(),
-            round: Vec::new(),
+            ..BezierPath::default()
         }
     };
     for (what, feather, blur, by_vertex) in [

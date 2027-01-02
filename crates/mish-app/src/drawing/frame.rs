@@ -46,7 +46,7 @@ pub fn picked(
             return None;
         };
         let space = match item {
-            Item::Mask(_) => Affine::IDENTITY,
+            Item::Mask(_) | Item::Stroke(..) => Affine::IDENTITY,
             Item::Shape(s) => mish_render::vector::shape_space(drawn, s, tau)?,
             Item::Effect(_) | Item::Animator(_) => return None,
         };

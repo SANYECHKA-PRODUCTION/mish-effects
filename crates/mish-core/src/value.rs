@@ -20,6 +20,11 @@ pub struct BezierPath {
     /// if they are set by hand.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub round: Vec<f64>,
+    /// Of a line that a hand has drawn: how hard it pressed at each vertex, from 0 to 1. In
+    /// between it changes evenly. Empty for any other path.
+    // Added in schema 25.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pressure: Vec<f64>,
 }
 
 impl BezierPath {
@@ -29,7 +34,8 @@ impl BezierPath {
             && (self.feather.is_empty() || self.feather.len() == self.vertices.len())
             && self.feather.iter().all(|v| v.is_finite())
             && (self.round.is_empty() || self.round.len() == self.vertices.len())
-            && self.round.iter().all(|v| (0.0..=1.0).contains(v))
+            && (self.pressure.is_empty() || self.pressure.len() == self.vertices.len())
+            && { self.round.iter().chain(&self.pressure) }.all(|v| (0.0..=1.0).contains(v))
             && self
                 .vertices
                 .iter()
@@ -53,6 +59,12 @@ impl BezierPath {
         if self.feather.iter().all(|v| *v == 0.0) {
             self.feather.clear();
         }
+    }
+
+    /// How hard the hand pressed between vertices `i` and `j`, at `t` of the way.
+    pub fn pressure_between(&self, i: usize, j: usize, t: f64) -> f64 {
+        let at = |i: usize| self.pressure.get(i).copied().unwrap_or(1.0);
+        at(i) + (at(j) - at(i)) * t.clamp(0.0, 1.0)
     }
 
     /// It is drawn by its vertices alone.

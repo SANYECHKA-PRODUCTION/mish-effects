@@ -44,6 +44,9 @@ adjustment-default-name = 調整レイヤー { $n }
 
 solid-default-name = 平面 { $n }
 shape-default-name = シェイプレイヤー { $n }
+paint-layer-name = ペイント { $n }
+paint-brush = ブラシ
+paint-eraser = 消しゴム
 shape-numbered = { $name } { $n }
 shape-group = グループ
 shape-rectangle = 長方形

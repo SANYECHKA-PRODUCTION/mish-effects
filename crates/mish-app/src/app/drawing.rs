@@ -215,7 +215,7 @@ impl MishApp {
             items.iter().any(|i| match i {
                 Item::Shape(id) => mish_core::drawing::find(&l.shapes, *id)
                     .is_some_and(|s| !apart || s.items().is_some()),
-                Item::Mask(_) | Item::Effect(_) | Item::Animator(_) => false,
+                _ => false,
             })
         })
     }

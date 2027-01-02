@@ -50,6 +50,9 @@ adjustment-default-name = Livello di regolazione { $n }
 
 solid-default-name = Tinta unita { $n }
 shape-default-name = Livello forma { $n }
+paint-layer-name = Pittura { $n }
+paint-brush = Pennello
+paint-eraser = Gomma
 shape-numbered = { $name } { $n }
 shape-group = Gruppo
 shape-rectangle = Rettangolo

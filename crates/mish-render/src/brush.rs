@@ -8,7 +8,7 @@ use mish_vector::kurbo::{self, Affine, BezPath, PathEl, Point, Shape};
 use std::sync::Arc;
 
 /// How far from its line, in pixels, a piece may go.
-const FLATNESS: f64 = 0.1;
+pub(crate) const FLATNESS: f64 = 0.1;
 
 /// More dabs than this are a whole line.
 const DABS: f64 = 100_000.0;
@@ -22,21 +22,20 @@ const SMALLEST: u32 = 16;
 /// A brush on its way, in the space of the layer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stroke {
-    /// Both ends of every piece, and how high they are, which is drawn beside: for a [`Brush`] how
-    /// strong it is there. The ends of a dab are the same.
-    pub pieces: Arc<[[f32; 6]]>,
+    /// Both ends of every piece, how high they are, which is drawn beside, and how far the brush
+    /// reaches there. The height of a [`Brush`] is how strong it is. The ends of a dab are the same.
+    pub pieces: Arc<[[f32; 8]]>,
     /// The pieces end where they end, and are not round there.
     pub flat: bool,
-    pub radius: f64,
     /// See [`Brush::softness`].
     pub softness: f64,
     /// From the layer to the picture of the effect: the rows of a 2×3 matrix.
     pub to: [f64; 6],
 }
 
-type Piece = [Point; 2];
+pub(crate) type Piece = [Point; 2];
 
-fn long(p: &Piece) -> f64 {
+pub(crate) fn long(p: &Piece) -> f64 {
     p[0].distance(p[1])
 }
 
@@ -165,7 +164,7 @@ fn part_of(line: &[Piece], [a, b]: [f64; 2], step: Option<f64>, out: &mut Vec<Pi
 
 /// The part of a line, from 0 to 1, that is at most so far `around` a picture. None if there is
 /// none, or if it cannot be counted with.
-fn inside([a, b]: Piece, around: f64, size: [f64; 2]) -> Option<[f64; 2]> {
+pub(crate) fn inside([a, b]: Piece, around: f64, size: [f64; 2]) -> Option<[f64; 2]> {
     let (mut from, mut to) = (0.0f64, 1.0f64);
     for (a, b, size) in [(a.x, b.x, size[0]), (a.y, b.y, size[1])] {
         let (least, most) = (-around - a, size + around - a);
@@ -197,7 +196,6 @@ impl Stroke {
         let mut stroke = Stroke {
             pieces: Arc::from([]),
             flat: false,
-            radius: brush.width / 2.0,
             softness: brush.softness,
             to,
         };
@@ -262,7 +260,8 @@ impl Stroke {
         high.resize(pieces.len(), [1.0; 2]);
         // What is out of sight is left out: a mask may be of any size, and the graphics card counts
         // in fewer digits. The rest is painted over and over where the pieces meet.
-        let around = stroke.radius * scale + 1.0;
+        let radius = brush.width / 2.0;
+        let around = radius * scale + 1.0;
         let [w, h] = size.map(f64::from);
         let mut painted = 0.0;
         let seen = pieces.iter().zip(&high).filter_map(|(p, high)| {
@@ -272,26 +271,35 @@ impl Stroke {
             painted += ((long + 2.0 * around) * 2.0 * around).min(w * h);
             let ends = [p[0].lerp(p[1], from), p[0].lerp(p[1], to)];
             let strong = [from, to].map(|t| high[0] + (high[1] - high[0]) * t);
-            Some([
-                ends[0].x, ends[0].y, ends[1].x, ends[1].y, strong[0], strong[1],
-            ])
+            Some(piece(ends, strong, [radius; 2]))
         });
-        let pieces: Vec<[f32; 6]> = seen.map(|p| p.map(|v| v as f32)).collect();
+        let pieces: Vec<[f32; 8]> = seen.collect();
         stroke.pieces = pieces.into();
-        let mut shrink = 1;
-        while shrink < SMALLEST && painted / f64::from(shrink * shrink) > PAINTED {
-            shrink *= 2;
-        }
-        (stroke, shrink)
+        (stroke, shrink_for(painted))
     }
 
     pub(crate) fn key(&self, k: &mut Key) {
         k.str("stroke");
-        k.f64s(&[self.radius, self.softness]);
+        k.f64s(&[self.softness, f64::from(u8::from(self.flat))]);
         k.f64s(&self.to);
         k.u64(self.pieces.len() as u64);
         k.bytes(bytemuck::cast_slice(&self.pieces));
     }
+}
+
+/// What the graphics card gets for a piece.
+pub(crate) fn piece([a, b]: Piece, high: [f64; 2], radius: [f64; 2]) -> [f32; 8] {
+    let [[h, i], [r, s]] = [high, radius];
+    [a.x, a.y, b.x, b.y, h, i, r, s].map(|v| v as f32)
+}
+
+/// How many times smaller a brush is drawn that paints so many pixels, see [`PAINTED`].
+pub(crate) fn shrink_for(painted: f64) -> u32 {
+    let mut shrink = 1;
+    while shrink < SMALLEST && painted / f64::from(shrink * shrink) > PAINTED {
+        shrink *= 2;
+    }
+    shrink
 }
 
 /// A number from 0 to 1 for each `i`.
@@ -592,12 +600,7 @@ impl Rail {
         let around = a.width * 0.5 * scale + 1.0;
         let one = (2.0 * a.height * scale + 2.0 * around) * 2.0 * around;
         let one = one.min(size.iter().map(|n| f64::from(*n)).product());
-        let painted = one * 2.0 * self.points.len() as f64;
-        let mut shrink = 1;
-        while shrink < SMALLEST && painted / f64::from(shrink * shrink) > PAINTED {
-            shrink *= 2;
-        }
-        shrink
+        shrink_for(one * 2.0 * self.points.len() as f64)
     }
 
     /// The numbers as pieces that stand on it.
@@ -608,9 +611,10 @@ impl Rail {
             let h = v * a.height as f32;
             [x + nx * h, y + ny * h]
         };
+        let radius = (a.width / 2.0) as f32;
         let piece = |(i, v): (usize, f32), (j, w): (usize, f32)| {
             let ([x, y], [z, u]) = (up(i, v), up(j, w));
-            [x, y, z, u, v, w]
+            [x, y, z, u, v, w, radius, radius]
         };
         let sides: &[f32] = match a.side {
             0 => &[1.0, -1.0],
@@ -639,7 +643,6 @@ impl Rail {
         Stroke {
             pieces: pieces.into(),
             flat: a.style == Style::Bars,
-            radius: a.width / 2.0,
             softness: a.softness,
             to: self.to,
         }

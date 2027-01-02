@@ -1040,6 +1040,12 @@ effect-numbers-blend-alone = Sem a camada
 effect-numbers-blend-reveal = Revela a camada
 effect-numbers-amount = Quantidade
 
+effect-paint = Pintura
+effect-paint-blend = Desenhar
+effect-paint-blend-over = Sobre a camada
+effect-paint-blend-inside = Só onde há camada
+effect-paint-blend-alone = Sem a camada
+
 effect-timecode = Timecode
 effect-timecode-format = Formato
 effect-timecode-format-timecode = Timecode

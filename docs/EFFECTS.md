@@ -1046,6 +1046,14 @@ In projects: `numbers`.
 | Drawn | `blend` | Over the Layer, Where the Layer Is, Without the Layer | Over the Layer |
 | Amount | `amount` | 0 to 100 % | 100 % |
 
+### Paint (Рисование кистью)
+
+In projects: `paint`.
+
+| Parameter | In projects | Values | Default |
+|---|---|---|---|
+| Drawn | `blend` | Over the Layer, Where the Layer Is, Without the Layer | Over the Layer |
+
 ### Spreading Rings (Расходящиеся кольца)
 
 In projects: `rings`.

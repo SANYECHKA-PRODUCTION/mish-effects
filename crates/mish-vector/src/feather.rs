@@ -454,7 +454,7 @@ mod tests {
             out_tangents: vec![[0.0; 2]; 4],
             closed: true,
             feather: feather.to_vec(),
-            round: Vec::new(),
+            ..BezierPath::default()
         }
     }
 
@@ -597,7 +597,7 @@ mod tests {
                 out_tangents: v.iter().map(|v| v.1.map(|t| f64::from(t) * 12.0)).collect(),
                 closed: true,
                 feather: v.iter().map(|v| v.2).collect(),
-                round: Vec::new(),
+                ..BezierPath::default()
             };
             let to_px = Affine::scale(zoom);
             let path = crate::geometry::bezier(&p);

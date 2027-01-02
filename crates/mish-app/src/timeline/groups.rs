@@ -29,7 +29,7 @@ pub struct Line {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum What {
-    /// The head of a mask or a shape; what is deeper after it is its own.
+    /// The head of a mask, a shape or the like; what is deeper after it is its own.
     Item(Item),
     Prop(Named),
 }
@@ -103,8 +103,8 @@ const TEXT: [(&str, &str); 19] = [
     ("prop-last-margin", props::LAST_MARGIN),
 ];
 
-/// The properties of masks and shapes.
-const DRAWN: [(&str, &str); 53] = [
+/// The properties of masks, shapes and strokes.
+const DRAWN: [(&str, &str); 54] = [
     ("prop-path", props::PATH),
     ("prop-feather", props::FEATHER),
     ("prop-expansion", props::EXPANSION),
@@ -123,6 +123,7 @@ const DRAWN: [(&str, &str); 53] = [
     ("prop-gradient-end", props::END),
     ("prop-stroke-width", props::STROKE_WIDTH),
     ("prop-miter-limit", props::MITER_LIMIT),
+    ("prop-softness", props::SOFTNESS),
     ("prop-dash", props::DASH),
     ("prop-gap", props::GAP),
     ("prop-dash-offset", props::DASH_OFFSET),
@@ -188,6 +189,11 @@ pub fn groups(l: &Layer) -> Vec<Group> {
         let known = crate::effects::find(&e.kind);
         let names = known.iter().flat_map(|n| &n.params).map(|p| p.param.id);
         item_lines(l, Item::Effect(e.id), 0, names, &mut effects);
+        for s in &e.strokes {
+            let names = s.tool.defaults();
+            let names = names.iter().map(|p| p.0);
+            item_lines(l, Item::Stroke(e.id, s.id), 1, names, &mut effects);
+        }
     }
     let mut text = there(props::TEXT, &TEXT);
     // Axes come before the rest, as they are about the font.

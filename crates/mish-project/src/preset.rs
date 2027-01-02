@@ -6,8 +6,8 @@
 
 use crate::{LoadError, MAX_FILE_BYTES, SaveError, journal, write_atomic};
 use mish_core::Time;
-use mish_core::effect::{Effect, MAX_EFFECTS, is_kind};
-use mish_core::property::{PropGroup, PropNode};
+use mish_core::effect::{Effect, MAX_EFFECTS};
+use mish_core::property::PropGroup;
 use mish_core::validate;
 use serde::{Deserialize, Serialize};
 use std::io;
@@ -100,17 +100,9 @@ impl Preset {
             return Err(invalid("too many effects in a preset"));
         }
         for Entry { effect, props } in &file.effects {
-            validate::name(&effect.name)?;
-            if !is_kind(&effect.kind) {
-                return Err(invalid("an effect has no proper kind"));
-            }
-            for (name, node) in &props.0 {
-                let PropNode::Prop(p) = node else {
-                    return Err(invalid("a group among the parameters of an effect"));
-                };
-                if !is_kind(name) {
-                    return Err(invalid("a parameter has no proper name"));
-                }
+            validate::effect(effect, props)?;
+            validate::prop_depth(props.depth())?;
+            for (_, p) in props.walk() {
                 validate::property(p)?;
             }
         }

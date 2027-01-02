@@ -71,7 +71,7 @@ impl Going {
         }
     }
 
-    /// Masks, shapes, animators and effects, by layer.
+    /// Masks, shapes, animators, effects and strokes, by layer.
     fn items(comp: Id, chosen: &[(Id, &Layer, BTreeSet<Item>)]) -> Going {
         let one = chosen.iter().find_map(|(_, _, items)| items.first());
         let free = || chosen.iter().filter(|(_, l, _)| !l.switches.lock);
@@ -88,6 +88,7 @@ impl Going {
                 Some(Item::Mask(_)) => "cmd-delete-mask",
                 Some(Item::Effect(_)) => "cmd-delete-effect",
                 Some(Item::Animator(_)) => "cmd-delete-animator",
+                Some(Item::Stroke(..)) => "cmd-delete-stroke",
                 _ => "cmd-delete-shape",
             },
             names: few(names),

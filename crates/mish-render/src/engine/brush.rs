@@ -9,7 +9,7 @@ const BRUSH: &str = include_str!("../shaders/brush.wgsl");
 
 /// How much is covered, and how high it is. A half has enough steps for a part of one. Not every
 /// graphics card can keep the larger of two full floats.
-const COVER: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
+pub(super) const COVER: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -19,10 +19,9 @@ struct BrushU {
     pixel: [f32; 4],
     corner: [f32; 2],
     size: [f32; 2],
-    radius: f32,
     softness: f32,
     flat: f32,
-    pad: f32,
+    pad: [f32; 2],
 }
 
 #[derive(Debug)]
@@ -62,9 +61,13 @@ impl BrushPipe {
                 entry_point: Some("vs_brush"),
                 compilation_options: Default::default(),
                 buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: 24,
+                    array_stride: 32,
                     step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x2],
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x4,
+                        1 => Float32x2,
+                        2 => Float32x2
+                    ],
                 })],
             },
             fragment: Some(wgpu::FragmentState {
@@ -104,14 +107,27 @@ impl Engine {
         run: &mut Run<'_>,
     ) -> Held {
         let out = self.acquire(size[0], size[1], COVER, 1);
-        let target = full_view(&out);
+        self.brushed_on(&out, s, size, shrink, run);
+        Held::Pooled(out)
+    }
+
+    /// The same in the corner of a picture that may be larger.
+    pub(super) fn brushed_on(
+        &mut self,
+        out: &wgpu::Texture,
+        s: &Stroke,
+        size: [u32; 2],
+        shrink: u32,
+        run: &mut Run<'_>,
+    ) {
+        let target = full_view(out);
         self.stats.effect_passes += 1;
         run.waiting += 1;
         let to = s.to.map(|v| v / f64::from(shrink));
         let back = crate::plan::invert(&to).filter(|_| !s.pieces.is_empty());
         let Some([a, b, x, d, e, y]) = back else {
             clear_only(&mut run.enc, &target, wgpu::Color::TRANSPARENT);
-            return Held::Pooled(out);
+            return;
         };
         let u = BrushU {
             r0: [to[0], to[1], to[2], 0.0].map(|v| v as f32),
@@ -119,10 +135,9 @@ impl Engine {
             pixel: [a, d, b, e].map(|v| v as f32),
             corner: [x, y].map(|v| v as f32),
             size: size.map(|n| n as f32),
-            radius: s.radius as f32,
             softness: s.softness as f32,
             flat: f32::from(u8::from(s.flat)),
-            pad: 0.0,
+            pad: [0.0; 2],
         };
         let device = &self.gpu.device;
         let buffer = |label, contents, usage| {
@@ -159,8 +174,8 @@ impl Engine {
         pass.set_pipeline(&self.brush.pipe);
         pass.set_bind_group(0, &group, &[]);
         pass.set_vertex_buffer(0, pieces.slice(..));
+        let [w, h] = size.map(|n| n as f32);
+        pass.set_viewport(0.0, 0.0, w, h, 0.0, 1.0);
         pass.draw(0..6, 0..s.pieces.len() as u32);
-        drop(pass);
-        Held::Pooled(out)
     }
 }
