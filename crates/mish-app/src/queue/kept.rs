@@ -127,6 +127,8 @@ pub fn left_behind(dir: &Path) -> Vec<(Kept, Item)> {
             rate: None,
             state: State::CutOff,
             own: Some(Arc::new(project)),
+            home: None,
+            made: None,
             kept: true,
             allow_missing: n.allow_missing,
             begun: true,

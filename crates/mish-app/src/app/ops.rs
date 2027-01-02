@@ -157,11 +157,11 @@ impl MishApp {
 
     /// A different project: views, times and selections start over.
     pub(super) fn replace_session(&mut self, s: Session) {
-        // The project that is open, read again or as it was earlier, is still the same one.
-        if let Some(old) = &self.session
-            && (old.path.is_none() || old.path != s.path)
-        {
-            self.queue.stay_with(old.doc.project());
+        if let Some(old) = &self.session {
+            self.queue.stay_with(old.doc.project(), old.path.as_deref());
+        }
+        if let Some(home) = &s.path {
+            self.queue.come_home(s.doc.project(), home);
         }
         let p = s.doc.project();
         self.active_comp = p

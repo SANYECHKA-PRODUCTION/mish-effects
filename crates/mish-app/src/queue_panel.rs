@@ -271,11 +271,7 @@ fn close(
 }
 
 fn title(ui: &Ui, item: &Item, project: Option<&Project>, at: &Lines, p: &Palette) {
-    let [from, to] = match item.frames(project) {
-        [from, to] if from < to => [from, to],
-        // None are left: it says so below, and here which ones it was to be.
-        _ => item.range,
-    };
+    let [from, to] = item.named(project);
     let range = [("from", from.into()), ("to", (to - 1).into())];
     let small = FontId::proportional(11.0);
     let frames = trf("rq-frames", &range);

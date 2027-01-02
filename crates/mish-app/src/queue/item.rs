@@ -49,6 +49,10 @@ pub struct Item {
     /// The project it belongs to, if that is not the open one: it was begun in an earlier window,
     /// or another project was opened since.
     pub(super) own: Option<Arc<Project>>,
+    /// The file of that project, if it has one: opened again, it is the open one once more.
+    pub(super) home: Option<PathBuf>,
+    /// The frames that were asked for when it was started last.
+    pub(super) made: Option<[i64; 2]>,
     /// It was begun in an earlier window and cut off there.
     pub(super) kept: bool,
     /// Layers whose footage is not there come out empty.
@@ -68,6 +72,8 @@ impl Item {
             rate: None,
             state: State::Queued,
             own: None,
+            home: None,
+            made: None,
             kept: false,
             allow_missing: false,
             begun: false,
@@ -85,12 +91,25 @@ impl Item {
             return self.range;
         };
         let now = c.settings.frame_rate;
-        let at = |frame: i64| match self.rate {
-            Some(then) if then != now => now.time_to_frame(then.frame_to_time(frame)),
-            _ => frame,
-        };
-        let [from, to] = self.range.map(at);
+        let [mut from, mut to] = self.range;
+        if let Some(then) = self.rate.filter(|then| *then != now) {
+            from = now.time_to_frame(then.frame_to_time(from));
+            // A frame that it ends in belongs to it.
+            let end = then.frame_to_time(to);
+            to = now.time_to_frame(end);
+            to += i64::from(now.frame_to_time(to) < end);
+        }
         [from, to.min(c.settings.duration_frames())]
+    }
+
+    /// The frames to be named beside it: those it makes, or made if it was started already.
+    pub fn named(&self, open: Option<&Project>) -> [i64; 2] {
+        let now = match self.made {
+            Some(made) if !self.state.waits() => made,
+            _ => self.frames(open),
+        };
+        // Of a composition that is too short now it says which ones it was to be.
+        if now[0] < now[1] { now } else { self.range }
     }
 
     /// Why it cannot be rendered as it is set, if so.

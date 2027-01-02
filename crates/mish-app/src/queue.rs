@@ -206,12 +206,25 @@ impl Queue {
         id
     }
 
-    /// Another project is about to be opened: what is in the queue stays with this one.
-    pub fn stay_with(&mut self, project: &Project) {
+    /// Another project is about to be opened: what is in the queue stays with this one, which is in
+    /// the file `home`.
+    pub fn stay_with(&mut self, project: &Project, home: Option<&Path>) {
         let mut shared = None;
         for i in self.items.iter_mut().filter(|i| i.own.is_none()) {
             let own = shared.get_or_insert_with(|| Arc::new(project.clone()));
             i.own = Some(own.clone());
+            i.home = home.map(Path::to_path_buf);
+        }
+    }
+
+    /// This project was opened from the file `home`: what belongs to it follows it again. A
+    /// composition that was never saved is not in it, and its render keeps what it has.
+    pub fn come_home(&mut self, project: &Project, home: &Path) {
+        let back = |i: &&mut Item| i.home.as_deref() == Some(home);
+        for i in self.items.iter_mut().filter(back) {
+            if project.comp(i.comp).is_some() {
+                (i.own, i.home) = (None, None);
+            }
         }
     }
 
@@ -270,7 +283,7 @@ impl Queue {
     }
 
     /// What should be known before the start. `gone` says which files of the open project are not
-    /// there and which fonts.
+    /// there and which fonts; for a render of another one they are looked for here and now.
     pub fn look(&self, open: Option<&Project>, gone: &crate::gone::Gone) -> Vec<Concern> {
         let (mut files, mut fonts) = (Vec::new(), Vec::new());
         // The same number of free bytes is the same disk.
@@ -282,14 +295,17 @@ impl Queue {
                     continue;
                 };
                 if let mish_core::project::ItemKind::Footage(f) = &item.kind
-                    && gone.is_gone(f)
+                    && (gone.is_gone(f) || i.own.is_some() && crate::gone::is_not_there(f))
                 {
                     files.push(item.name.to_string());
                 }
             }
             for c in mish_export::used_comps(p, i.comp, |_| true) {
                 let used = c.layers.values().flat_map(crate::gone::fonts_of);
-                fonts.extend(used.filter(|f| gone.fonts().contains(*f)).cloned());
+                let lacks = |f: &&String| {
+                    gone.fonts().contains(*f) || i.own.is_some() && !mish_text::is_available(f)
+                };
+                fonts.extend(used.filter(lacks).cloned());
             }
             let Some(c) = p.comp(i.comp) else { continue };
             for f in &i.files {
@@ -349,6 +365,7 @@ impl Queue {
         let ids: Vec<u64> = jobs.iter().map(|(i, _)| i.id).collect();
         for i in self.items.iter_mut().filter(|i| ids.contains(&i.id)) {
             i.begun = true;
+            i.made = Some(i.frames(open));
         }
         // The thread writes notes of its own.
         for id in &ids {

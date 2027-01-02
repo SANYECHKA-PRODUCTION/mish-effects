@@ -89,6 +89,17 @@ fn fonts(p: &Project) -> impl Iterator<Item = &String> {
         .flat_map(fonts_of)
 }
 
+/// The file that is shown for this footage is not there. It asks the disk, which may take its time.
+pub fn is_not_there(f: &Footage) -> bool {
+    !Path::new(shown(f)).exists()
+}
+
+/// The file that is shown for footage: its own, or a proxy.
+fn shown(f: &Footage) -> &String {
+    let proxy = f.proxy.as_ref().filter(|_| f.use_proxy);
+    proxy.unwrap_or(&f.path)
+}
+
 impl Gone {
     /// Once a frame. `project` tells one project from another.
     pub fn follow(&mut self, ctx: &egui::Context, p: &Project, project: u64, revision: u64) {
@@ -139,8 +150,7 @@ impl Gone {
 
     /// The file that is shown for this footage is not there.
     pub fn is_gone(&self, f: &Footage) -> bool {
-        let shown = f.proxy.as_ref().filter(|_| f.use_proxy);
-        self.lost.files.contains(shown.unwrap_or(&f.path))
+        self.lost.files.contains(shown(f))
     }
 
     /// The fonts of the project that are not on this computer.

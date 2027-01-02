@@ -617,6 +617,80 @@ fn a_waiting_render_stays_with_its_project() {
     assert!(matches!(h.state().queue.items[0].state, State::Queued));
 }
 
+/// Opened again, a project has its renders back: what is changed then is in them.
+#[test]
+fn a_render_follows_its_project_when_that_is_opened_again() {
+    let dir = Folder::new("mish-queue-home");
+    let home = dir.join("monday.mish");
+    let mut h = window(Lang::En);
+    let named = |path: Option<std::path::PathBuf>| {
+        let mut s = Session::untitled();
+        comp(&mut s, GOOD, "Good");
+        s.path = path;
+        s
+    };
+    h.state_mut().replace_session(named(Some(home.clone())));
+    let q = &mut h.state_mut().queue;
+    q.items.clear();
+    q.add(GOOD, "Good".into(), "good.png".into(), [0, 25]);
+    // A composition that the file does not have: it was never saved.
+    q.add(WRONG, "New".into(), "new.png".into(), [0, 25]);
+    let s = h.state_mut().session.as_mut().expect("session");
+    comp(s, WRONG, "New");
+    h.state_mut().replace_session(named(None));
+    h.run_steps(2);
+    lasts(&mut h, GOOD, 5);
+    let frames = |h: &Window, n: usize| {
+        let open = h.state().session.as_ref().expect("session");
+        h.state().queue.items[n].frames(Some(open.doc.project()))
+    };
+    assert_eq!(
+        frames(&h, 0),
+        [0, 25],
+        "the other project is none of its business"
+    );
+    h.state_mut().replace_session(named(Some(home)));
+    h.run_steps(2);
+    lasts(&mut h, GOOD, 7);
+    assert_eq!(frames(&h, 0), [0, 7], "it is the open one again");
+    assert_eq!(
+        frames(&h, 1),
+        [0, 25],
+        "it keeps the composition that it had"
+    );
+}
+
+/// Files that a render of another project lacks are named before it starts, too.
+#[test]
+fn what_a_render_of_another_project_lacks_is_said_before_it_starts() {
+    let mut h = window(Lang::En);
+    let s = h.state_mut().session.as_mut().expect("session");
+    let add = Command::AddFootage {
+        id: Id(10),
+        name: "gone.mp4".into(),
+        parent: None,
+        footage: Footage::file("/nowhere/gone.mp4"),
+    };
+    assert!(s.apply_in(add, None));
+    let end = settings().duration;
+    let layer = Layer::new("gone", LayerKind::Footage { item: Id(10) }, Time::ZERO, end);
+    let add = Command::AddLayer {
+        comp: LOST,
+        id: Id(11),
+        index: 0,
+        layer: Box::new(layer),
+    };
+    assert!(s.apply_in(add, None));
+    let q = &mut h.state_mut().queue;
+    q.add(LOST, "Lost".into(), "lost.png".into(), [0, 3]);
+    h.state_mut().replace_session(Session::untitled());
+    h.run_steps(4);
+    click(&mut h, "Render");
+    assert_said(&h, &["Before it starts"]);
+    assert!(written(&h).iter().any(|s| s.contains("gone.mp4")));
+    assert!(!h.state().queue.rendering());
+}
+
 /// The queue renders what the composition has now, and says what that is.
 #[test]
 fn the_frames_of_a_render_follow_its_composition() {
@@ -645,6 +719,9 @@ fn the_frames_of_a_render_follow_its_composition() {
         s.frame_rate = FrameRate::new(50, 1).expect("a rate")
     });
     assert_said(&h, &["frames 10–49"]);
+    // The last frame is not lost where the numbers do not come out even: a second has 23.976.
+    set(&mut h, &|s| s.frame_rate = FrameRate::FPS_23_976);
+    assert_said(&h, &["frames 4–22"]);
     // Shorter: what is left of it.
     set(&mut h, &|s| s.duration = s.frame_rate.frame_to_time(8));
     assert_said(&h, &["frames 5–7"]);
