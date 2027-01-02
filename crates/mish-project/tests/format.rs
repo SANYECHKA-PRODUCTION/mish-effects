@@ -564,8 +564,7 @@ fn schema_4_has_no_masks_and_schema_5_keeps_them() {
         in_tangents: vec![[0.0; 2]; 3],
         out_tangents: vec![[0.0; 2]; 3],
         closed: true,
-        feather: Vec::new(),
-        round: Vec::new(),
+        ..BezierPath::default()
     };
     for c in [
         Command::AddLayer {

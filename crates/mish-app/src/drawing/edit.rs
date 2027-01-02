@@ -97,6 +97,7 @@ pub fn append(p: &mut BezierPath, at: [f64; 2]) {
     if !p.feather.is_empty() {
         p.feather.push(0.0);
     }
+    p.pressure.extend(p.pressure.last().copied());
     if p.is_round() {
         p.round.push(1.0);
         p.settle();
@@ -149,6 +150,10 @@ pub fn insert(p: &mut BezierPath, i: usize, t: f64) -> Option<usize> {
         let f = p.feather_between(i, j, t);
         p.feather.insert(i + 1, f);
     }
+    if !p.pressure.is_empty() {
+        let pressed = p.pressure_between(i, j, t);
+        p.pressure.insert(i + 1, pressed);
+    }
     p.vertices.insert(i + 1, [at.x, at.y]);
     p.in_tangents.insert(i + 1, tin);
     p.out_tangents.insert(i + 1, tout);
@@ -174,6 +179,7 @@ pub fn remove(p: &mut BezierPath, which: &BTreeSet<usize>) {
     keep(&mut p.out_tangents, which);
     keep(&mut p.feather, which);
     keep(&mut p.round, which);
+    keep(&mut p.pressure, which);
     // One vertex encloses nothing.
     p.closed &= p.vertices.len() > 1;
     p.settle();
@@ -308,6 +314,7 @@ pub fn reverse(p: &mut BezierPath) {
     p.out_tangents.reverse();
     p.feather.reverse();
     p.round.reverse();
+    p.pressure.reverse();
     std::mem::swap(&mut p.in_tangents, &mut p.out_tangents);
 }
 
@@ -335,8 +342,7 @@ mod tests {
             in_tangents: vec![[0.0; 2], [-20.0, -40.0], [0.0; 2]],
             out_tangents: vec![[20.0, -40.0], [0.0; 2], [0.0; 2]],
             closed: true,
-            feather: Vec::new(),
-            round: Vec::new(),
+            ..BezierPath::default()
         }
     }
 
@@ -396,6 +402,22 @@ mod tests {
         reverse(&mut p);
         assert!(apart(&p, &arch()) < 1e-9);
         assert_eq!(p.in_tangents[2], [20.0, -40.0]);
+    }
+
+    #[test]
+    fn how_hard_a_hand_pressed_goes_along() {
+        let mut p = BezierPath {
+            closed: false,
+            pressure: vec![1.0, 0.5, 0.0],
+            ..arch()
+        };
+        insert(&mut p, 0, 0.5).expect("in");
+        append(&mut p, [0.0, 99.0]);
+        assert_eq!(p.pressure, [1.0, 0.75, 0.5, 0.0, 0.0]);
+        remove(&mut p, &[2].into());
+        reverse(&mut p);
+        assert_eq!(p.pressure, [0.0, 0.0, 0.75, 1.0]);
+        assert!(p.is_well_formed());
     }
 
     #[test]

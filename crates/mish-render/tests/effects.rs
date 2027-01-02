@@ -246,8 +246,7 @@ fn masks_come_first() {
             in_tangents: vec![[0.0; 2]; 4],
             out_tangents: vec![[0.0; 2]; 4],
             closed: true,
-            feather: Vec::new(),
-            round: Vec::new(),
+            ..BezierPath::default()
         }),
     });
     blur(&mut b, l, 8.0);

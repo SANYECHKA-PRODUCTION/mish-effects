@@ -65,8 +65,7 @@ fn scene() -> (World, LayerRef) {
         in_tangents: vec![[0.0; 2]; 4],
         out_tangents: vec![[0.0; 2]; 4],
         closed: true,
-        feather: Vec::new(),
-        round: Vec::new(),
+        ..BezierPath::default()
     };
     w.run(Command::AddMask {
         at: other,

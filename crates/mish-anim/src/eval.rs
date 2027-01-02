@@ -8,7 +8,7 @@
 //!   measured by arc length, so the speed in the Graph Editor is the speed in space;
 //! - roving keys (spatial only) take their time from that curve: the run of keys between two
 //!   ordinary keys moves at one continuous speed;
-//! - paths morph vertex by vertex when the vertex count matches, otherwise hold;
+//! - paths morph vertex by vertex, lines that a hand has drawn by their length;
 //! - text, menus and layer references always hold.
 
 use crate::curve::{self, Side};
@@ -61,7 +61,8 @@ pub fn value_at(prop: &Property, t: Time) -> Value {
             Value::from_components(prop.kind, &c).unwrap_or_else(|| k0.value.clone())
         }
         ValueKind::Path => match (&k0.value, &k1.value) {
-            (Value::Path(a), Value::Path(b)) if morphable(a, b) => {
+            // At its time a keyframe has the vertices it was given.
+            (Value::Path(a), Value::Path(b)) if x > 0.0 && morphable(a, b) => {
                 let (out, inn) = sides(prop, i, 0);
                 let f = curve::segment(0.0, 1.0, dur, x, out, inn);
                 Value::Path(lerp_path(a, b, f))
@@ -106,57 +107,136 @@ fn morphable(a: &BezierPath, b: &BezierPath) -> bool {
         && b.is_well_formed()
 }
 
+/// Divides segment `i` of a path, which ends at the next vertex, at `t` of it. Its form stays.
+fn divide(p: &mut BezierPath, i: usize, t: f64) {
+    let add = |a: [f64; 2], b: [f64; 2]| [a[0] + b[0], a[1] + b[1]];
+    let less = |a: [f64; 2], b: [f64; 2]| [a[0] - b[0], a[1] - b[1]];
+    let mix = |a: [f64; 2], b: [f64; 2]| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    let j = (i + 1) % p.vertices.len();
+    // De Casteljau.
+    let (a, d) = (p.vertices[i], p.vertices[j]);
+    let (b, c) = (add(a, p.out_tangents[i]), add(d, p.in_tangents[j]));
+    let (ab, bc, cd) = (mix(a, b), mix(b, c), mix(c, d));
+    let (abc, bcd) = (mix(ab, bc), mix(bc, cd));
+    let m = mix(abc, bcd);
+    if !p.feather.is_empty() {
+        let f = p.feather_between(i, j, t);
+        p.feather.insert(i + 1, f);
+    }
+    if !p.pressure.is_empty() {
+        let pressed = p.pressure_between(i, j, t);
+        p.pressure.insert(i + 1, pressed);
+    }
+    p.out_tangents[i] = less(ab, a);
+    p.in_tangents[j] = less(cd, d);
+    p.vertices.insert(i + 1, m);
+    p.in_tangents.insert(i + 1, less(abc, m));
+    p.out_tangents.insert(i + 1, less(bcd, m));
+}
+
 /// The same path with more vertices, `n` in all: its longest segments are divided, which
 /// does not change its form. A path of one vertex gets copies of it. Its tangents are its own
 /// then: worked out anew they would give another form.
 fn with_vertices(p: &BezierPath, n: usize) -> BezierPath {
     let mut p = p.clone();
     p.round.clear();
-    let add = |a: [f64; 2], b: [f64; 2]| [a[0] + b[0], a[1] + b[1]];
-    let half = |a: [f64; 2], b: [f64; 2]| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
-    let less = |a: [f64; 2], b: [f64; 2]| [a[0] - b[0], a[1] - b[1]];
-    // The corners of segment `i`, which ends at the next vertex.
-    let segment = |p: &BezierPath, i: usize| {
+    let long = |p: &BezierPath, i: usize| -> f64 {
         let j = (i + 1) % p.vertices.len();
         let (a, d) = (p.vertices[i], p.vertices[j]);
-        [a, add(a, p.out_tangents[i]), add(d, p.in_tangents[j]), d]
-    };
-    let long = |c: [[f64; 2]; 4]| -> f64 {
+        let (b, c) = (p.out_tangents[i], p.in_tangents[j]);
+        let corners = [a, [a[0] + b[0], a[1] + b[1]], [d[0] + c[0], d[1] + c[1]], d];
         let side = |w: &[[f64; 2]]| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
-        c.windows(2).map(side).sum()
+        corners.windows(2).map(side).sum()
     };
     while p.vertices.len() < n {
         let count = p.vertices.len() - usize::from(!p.closed);
         let longest = (0..count)
-            .map(|i| (i, long(segment(&p, i))))
+            .map(|i| (i, long(&p, i)))
             .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
-        let Some((i, _)) = longest else {
+        match longest {
+            Some((i, _)) => divide(&mut p, i, 0.5),
             // One vertex of an open path.
-            p.vertices.push(p.vertices[0]);
-            p.in_tangents.push([0.0; 2]);
-            p.out_tangents.push([0.0; 2]);
-            if let Some(f) = p.feather.first().copied() {
-                p.feather.push(f);
-            }
-            continue;
-        };
-        // De Casteljau in the middle.
-        let [a, b, c, d] = segment(&p, i);
-        let (ab, bc, cd) = (half(a, b), half(b, c), half(c, d));
-        let (abc, bcd) = (half(ab, bc), half(bc, cd));
-        let m = half(abc, bcd);
-        let j = (i + 1) % p.vertices.len();
-        if !p.feather.is_empty() {
-            let f = p.feather_between(i, j, 0.5);
-            p.feather.insert(i + 1, f);
+            None => again(&mut p),
         }
-        p.out_tangents[i] = less(ab, a);
-        p.in_tangents[j] = less(cd, d);
-        p.vertices.insert(i + 1, m);
-        p.in_tangents.insert(i + 1, less(abc, m));
-        p.out_tangents.insert(i + 1, less(bcd, m));
     }
     p
+}
+
+/// The first vertex once more, without tangents.
+fn again(p: &mut BezierPath) {
+    p.vertices.push(p.vertices[0]);
+    p.in_tangents.push([0.0; 2]);
+    p.out_tangents.push([0.0; 2]);
+    for list in [&mut p.feather, &mut p.pressure] {
+        list.extend(list.first().copied());
+    }
+}
+
+/// Vertices of two lines are the same one if they are at most so far apart, in parts of the lengths.
+const SAME: f64 = 0.02;
+
+/// Two lines that a hand has drawn, with vertices at the same parts of their lengths, so that the
+/// middle of one goes to the middle of the other. Each keeps its form.
+fn by_length(a: &BezierPath, b: &BezierPath) -> [BezierPath; 2] {
+    let line = |p: &BezierPath| {
+        let flat = |v: [f64; 2]| [v[0], v[1], 0.0];
+        let segment = |i: usize| {
+            let (out, inn) = (p.out_tangents[i], p.in_tangents[i + 1]);
+            let (from, to) = (p.vertices[i], p.vertices[i + 1]);
+            Segment::new(flat(from), flat(out), flat(inn), flat(to))
+        };
+        Path::new((1..p.vertices.len()).map(|i| segment(i - 1)).collect())
+    };
+    let lines = [line(a), line(b)];
+    let count = [a.vertices.len(), b.vertices.len()];
+    if let Some(dot) = lines.iter().position(|l| l.total() <= 0.0) {
+        // A dot has as many vertices as one likes.
+        let (p, n) = ([a, b][dot], count[1 - dot]);
+        let mut all = BezierPath {
+            vertices: vec![p.vertices[0]; n],
+            in_tangents: vec![[0.0; 2]; n],
+            out_tangents: vec![[0.0; 2]; n],
+            pressure: vec![p.pressure[0]; n],
+            ..BezierPath::default()
+        };
+        let mut other = [a, b][1 - dot].clone();
+        if dot == 1 {
+            std::mem::swap(&mut all, &mut other);
+        }
+        return [all, other];
+    }
+    // For each line: whether the vertex is its own, and where it is.
+    let mut places = [Vec::new(), Vec::new()];
+    let mut next = [0, 0];
+    while next[0] < count[0] {
+        let [x, y] = [0, 1].map(|k| lines[k].cum[next[k]] / lines[k].total());
+        let own = match [0, 1].map(|k| next[k] + 1 == count[k]) {
+            // The ends go to the ends.
+            [false, false] if (x - y).abs() > SAME => [x < y, x > y],
+            [a, b] => [!a || b, !b || a],
+        };
+        for k in [0, 1] {
+            let at = if own[k] { [x, y][k] } else { [y, x][k] };
+            let before = places[k].last().map_or(0.0, |(_, at)| *at);
+            places[k].push((own[k], f64::max(at, before)));
+            next[k] += usize::from(own[k]);
+        }
+    }
+    [0, 1].map(|k| {
+        let (line, mut out) = (&lines[k], [a, b][k].clone());
+        // From the end, so that the segments before keep their numbers.
+        let (mut i, mut end) = (count[k], 1.0);
+        for (own, at) in places[k].iter().rev() {
+            if *own {
+                (i, end) = (i - 1, 1.0);
+                continue;
+            }
+            let u = line.segments[i - 1].u_at_length(at * line.total() - line.cum[i - 1]);
+            divide(&mut out, i - 1, if end > 0.0 { u / end } else { 0.0 });
+            end = u;
+        }
+        out
+    })
 }
 
 /// Between two gradients: both have a stop wherever one of them has one.
@@ -193,15 +273,31 @@ fn lerp_gradient(a: &Gradient, b: &Gradient, f: f64) -> Gradient {
 }
 
 fn lerp_path(a: &BezierPath, b: &BezierPath, f: f64) -> BezierPath {
+    let by_hand = |p: &BezierPath| !p.pressure.is_empty() && !p.closed;
+    if by_hand(a) && by_hand(b) {
+        let [a, b] = by_length(a, b);
+        return lerp_vertices(&a, &b, f);
+    }
     // Vertices may have been added or removed between the keyframes.
     let n = a.vertices.len().max(b.vertices.len());
     if a.vertices.len() != b.vertices.len() {
-        return lerp_path(&with_vertices(a, n), &with_vertices(b, n), f);
+        return lerp_vertices(&with_vertices(a, n), &with_vertices(b, n), f);
     }
+    lerp_vertices(a, b, f)
+}
+
+/// Between two paths with as many vertices.
+fn lerp_vertices(a: &BezierPath, b: &BezierPath, f: f64) -> BezierPath {
     let mix = |x: &[[f64; 2]], y: &[[f64; 2]]| -> Vec<[f64; 2]> {
         x.iter()
             .zip(y)
             .map(|(p, q)| [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f])
+            .collect()
+    };
+    // An ease may overshoot.
+    let parts = |x: &[f64], y: &[f64]| -> Vec<f64> {
+        let both = x.iter().zip(y);
+        both.map(|(p, q)| (p + (q - p) * f).clamp(0.0, 1.0))
             .collect()
     };
     let mut p = BezierPath {
@@ -211,17 +307,13 @@ fn lerp_path(a: &BezierPath, b: &BezierPath, f: f64) -> BezierPath {
         closed: a.closed,
         feather: match a.feather.is_empty() && b.feather.is_empty() {
             true => Vec::new(),
-            false => (0..n)
+            false => (0..a.vertices.len())
                 .map(|i| a.feather_at(i) + (b.feather_at(i) - a.feather_at(i)) * f)
                 .collect(),
         },
-        // Drawn by its vertices at both ends, it is so in between. An ease may overshoot.
-        round: a
-            .round
-            .iter()
-            .zip(&b.round)
-            .map(|(p, q)| (p + (q - p) * f).clamp(0.0, 1.0))
-            .collect(),
+        // Drawn by its vertices at both ends, it is so in between.
+        round: parts(&a.round, &b.round),
+        pressure: parts(&a.pressure, &b.pressure),
     };
     p.settle();
     p
@@ -591,8 +683,7 @@ mod tests {
             in_tangents: vec![[-5.0, 2.0]; points.len()],
             out_tangents: vec![[5.0, -2.0]; points.len()],
             closed,
-            feather: Vec::new(),
-            round: Vec::new(),
+            ..BezierPath::default()
         }
     }
 
@@ -643,6 +734,108 @@ mod tests {
         }
         let none = BezierPath::default();
         assert!(!morphable(&none, &bezier(&[[0.0; 2]], false)));
+    }
+
+    /// A line that a hand has drawn, without tangents.
+    fn drawn(points: &[[f64; 2]], pressure: &[f64]) -> BezierPath {
+        BezierPath {
+            vertices: points.to_vec(),
+            in_tangents: vec![[0.0; 2]; points.len()],
+            out_tangents: vec![[0.0; 2]; points.len()],
+            pressure: pressure.to_vec(),
+            ..BezierPath::default()
+        }
+    }
+
+    fn measured(p: &BezierPath) -> Path {
+        let flat = |v: [f64; 2]| [v[0], v[1], 0.0];
+        let one = |i: usize| {
+            let (out, inn) = (flat(p.out_tangents[i]), flat(p.in_tangents[i + 1]));
+            Segment::new(flat(p.vertices[i]), out, inn, flat(p.vertices[i + 1]))
+        };
+        Path::new((0..p.vertices.len() - 1).map(one).collect())
+    }
+
+    #[test]
+    fn drawn_lines_go_from_one_to_the_other_by_their_length() {
+        // The vertices of the second are crowded at its beginning.
+        let a = drawn(&[[0.0, 0.0], [100.0, 0.0]], &[1.0, 0.0]);
+        let b = drawn(
+            &[[0.0, 100.0], [20.0, 100.0], [40.0, 100.0], [200.0, 100.0]],
+            &[0.5; 4],
+        );
+        let s = mish_core::time::FLICKS_PER_SECOND;
+        let mut p = Property::new(Value::Path(a.clone()));
+        for (t, v) in [(0, &a), (s, &b), (2 * s, &a)] {
+            p.set_key(Keyframe::linear(Time(t), Value::Path(v.clone()), 1));
+        }
+        let Value::Path(mid) = value_at(&p, Time(s / 2)) else {
+            panic!("a path");
+        };
+        assert!(mid.is_well_formed());
+        for (v, pressed) in mid.vertices.iter().zip(&mid.pressure) {
+            let part = v[0] / 150.0;
+            assert!((v[1] - 50.0).abs() < 1e-9, "{v:?}");
+            assert!((pressed - (0.75 - part / 2.0)).abs() < 1e-9, "{pressed}");
+        }
+        // A keyframe between others has its own vertices and no more.
+        assert_eq!(value_at(&p, Time(s)), Value::Path(b));
+    }
+
+    #[test]
+    fn a_drawn_line_keeps_its_form_when_it_is_matched() {
+        let curved = |n: usize, by: f64| {
+            let at = |i: usize| {
+                let t = (i as f64 / (n - 1) as f64).powf(by);
+                [300.0 * t, 80.0 * (7.0 * t).sin()]
+            };
+            let points: Vec<_> = (0..n).map(at).collect();
+            let mut p = drawn(&points, &vec![1.0; n]);
+            for i in 0..n {
+                p.out_tangents[i] = [9.0, 5.0];
+                p.in_tangents[i] = [-4.0, 8.0];
+            }
+            p
+        };
+        let dot = drawn(&[[5.0, 5.0]; 2], &[0.3; 2]);
+        // The last vertex again and again: a hand that stood still.
+        let mut tail = curved(4, 1.0);
+        for _ in 0..3 {
+            let last = tail.vertices.len() - 1;
+            tail.vertices.push(tail.vertices[last]);
+            tail.out_tangents[last] = [0.0; 2];
+            tail.in_tangents.push([0.0; 2]);
+            tail.out_tangents.push([0.0; 2]);
+            tail.pressure.push(1.0);
+        }
+        let all = [
+            curved(2, 1.0),
+            curved(5, 1.0),
+            curved(12, 0.4),
+            curved(12, 2.5),
+            dot,
+            drawn(&[[1.0, 2.0]], &[1.0]),
+            tail,
+        ];
+        for (i, a) in all.iter().enumerate() {
+            for (j, b) in all.iter().enumerate() {
+                let both = by_length(a, b);
+                let what = format!("{i} and {j}");
+                assert_eq!(both[0].vertices.len(), both[1].vertices.len(), "{what}");
+                for (now, was) in both.iter().zip([a, b]) {
+                    assert!(now.is_well_formed(), "{what}");
+                    let (now, was) = (measured(now), measured(was));
+                    for k in 0..=40 {
+                        let part = f64::from(k) / 40.0;
+                        let at = |p: &Path| p.at_length(part * p.total()).0;
+                        let (p, q) = (at(&now), at(&was));
+                        // Without a length there is no place to ask for.
+                        let far = len([p[0] - q[0], p[1] - q[1], 0.0]);
+                        assert!(far < 1e-3 || was.segments.is_empty(), "{what}: {far}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
