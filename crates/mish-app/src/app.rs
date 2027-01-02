@@ -127,6 +127,8 @@ pub struct MishApp {
     notice: Option<String>,
     /// What drawings had that shapes cannot hold, until there is room to say it.
     missed: crate::drawings::Missed,
+    /// What an animation does not hold, the same way.
+    lost: Option<crate::drawings::Lost>,
     /// The window may close: unsaved changes were dealt with.
     allow_close: bool,
     /// It closes to come back as the newer version.
@@ -183,6 +185,9 @@ pub struct MishApp {
 
 #[cfg(test)]
 mod align_tests;
+mod animation;
+#[cfg(test)]
+mod animation_tests;
 mod arrange;
 #[cfg(test)]
 mod arrange_tests;
@@ -458,6 +463,7 @@ impl MishApp {
             jobs: Jobs::new(cc.egui_ctx.clone()),
             notice: None,
             missed: Default::default(),
+            lost: None,
             titled: String::new(),
             allow_close: false,
             start_again: false,

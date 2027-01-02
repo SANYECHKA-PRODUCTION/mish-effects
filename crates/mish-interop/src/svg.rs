@@ -30,6 +30,7 @@ mod tests;
 mod tests_parts;
 mod texts;
 
+use crate::lottie::Film;
 use draft::{Carry, Draft, Part, Reader};
 use imbl::Vector;
 use mish_core::drawing::{Mask, Shape, ShapeKind};
@@ -85,6 +86,8 @@ pub struct Drawing {
     pub left_out: Vec<LeftOut>,
     /// The folder for the sheets and the pictures, if there are any.
     pub(crate) folder: Option<(Id, String)>,
+    /// An animation: its compositions are made already, and there are no `layers`.
+    pub(crate) film: Option<Film>,
     /// How many ids it takes in a project: one for its composition and one for each layer,
     /// shape, mask and effect, each sheet, each picture and their folder.
     pub ids: u64,
@@ -133,12 +136,15 @@ impl Drawing {
             background,
             ..like.clone()
         };
-        let mut out = vec![Command::AddComp {
-            id: comp,
-            name: clean(name),
-            parent,
-            settings: settings(self.size.map(side), [1.0; 3]),
-        }];
+        let mut out = Vec::new();
+        if self.film.is_none() {
+            out.push(Command::AddComp {
+                id: comp,
+                name: clean(name),
+                parent,
+                settings: settings(self.size.map(side), [1.0; 3]),
+            });
+        }
         let mut inside = parent;
         if let Some((id, name)) = &self.folder {
             let id = after(comp, *id);
@@ -159,6 +165,12 @@ impl Drawing {
                 parent: inside,
                 footage: footage.clone(),
             });
+        }
+        if let Some(film) = &self.film {
+            let there: Vec<Id> = there.iter().map(|id| after(comp, *id)).collect();
+            let blur = like.motion_blur;
+            out.extend(film.commands(comp, name, [parent, inside], blur, &there));
+            return out;
         }
         let add = |out: &mut Vec<Command>, to: Id, layers: &[Drawn]| {
             let mut mattes = Vec::new();
@@ -349,12 +361,12 @@ impl Drawn {
 }
 
 /// An id of a drawing in a project where its composition is `comp`.
-fn after(comp: Id, own: Id) -> Id {
+pub(crate) fn after(comp: Id, own: Id) -> Id {
     Id(comp.0.saturating_add(own.0))
 }
 
 /// A shape and all in it with the ids they have there.
-fn numbered(s: &Shape, comp: Id) -> Shape {
+pub(crate) fn numbered(s: &Shape, comp: Id) -> Shape {
     let mut s = s.clone();
     s.id = after(comp, s.id);
     if let ShapeKind::Group { items } = &mut s.kind {
@@ -422,6 +434,20 @@ pub enum What {
     Painted,
     /// A fill of more than one colour that the file has no pixels of is left out.
     Unpainted,
+    /// Something of a kind that is not read, such as a camera or a sound, is left out.
+    Unknown,
+    /// A value that a script works out keeps its keyframes only.
+    Expression,
+    /// Letters that move by themselves, or a text along a path, came over as a plain text.
+    Animator,
+    /// A layer that is turned in space lies flat.
+    Depth,
+    /// A layer that leans stands upright.
+    Skew,
+    /// A fill or a line with a blending mode of its own is laid over the others.
+    PaintBlend,
+    /// A font is not here: the text is set in another one.
+    OtherFont,
 }
 
 /// How often something was left out, and where first.
@@ -488,6 +514,8 @@ pub enum Error {
     TooManyShapes,
     #[error("more than {} layers", crate::psd::MAX_LAYERS)]
     TooManyLayers,
+    #[error("not a Lottie animation, or a broken one: {0}")]
+    NotLottie(String),
     #[error("not a PSD file, or a broken one: {0}")]
     NotPsd(String),
     #[error("nothing in it can be drawn")]
@@ -622,6 +650,7 @@ pub(crate) fn read_with(
         pictures: r.pictures,
         left_out: left_out.collect(),
         folder,
+        film: None,
         ids: r.next,
     })
 }
