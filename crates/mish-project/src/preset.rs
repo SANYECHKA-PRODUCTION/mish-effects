@@ -4,7 +4,7 @@
 //! Each is a file of its own in a folder, so that it can be copied to another computer or
 //! given to someone. Files come from anywhere and are checked like projects.
 
-use crate::{LoadError, MAX_FILE_BYTES, SaveError, journal, write_atomic};
+use crate::{LoadError, SaveError, journal, write_atomic};
 use mish_core::Time;
 use mish_core::effect::{Effect, MAX_EFFECTS, is_kind};
 use mish_core::property::{PropGroup, PropNode};
@@ -200,9 +200,12 @@ impl Presets {
     }
 }
 
+/// All presets there are get read for their list, so none is as large as a project may be.
+const MAX_PRESET_BYTES: u64 = 256 << 20;
+
 fn read(path: &Path) -> Result<Preset, LoadError> {
     let len = std::fs::metadata(path)?.len();
-    if len > MAX_FILE_BYTES {
+    if len > MAX_PRESET_BYTES {
         return Err(LoadError::TooLarge(len));
     }
     Preset::from_bytes(&std::fs::read(path)?)

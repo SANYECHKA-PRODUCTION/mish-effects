@@ -3,9 +3,10 @@
 //! layer of their own, until they become the layers of a drawing.
 
 use super::{
-    Drawn, Kind, MAX_CLIP_POINTS, MAX_LAYERS, MAX_SHEET_DEPTH, MAX_SHEETS, Names, Picture, Sheet,
-    What, clean, paint, texts,
+    Drawn, Kind, MAX_CLIP_POINTS, MAX_LAYERS, MAX_SHAPES, MAX_SHEET_DEPTH, MAX_SHEETS, Names,
+    Picture, Sheet, What, clean, paint, texts,
 };
+use crate::Stop;
 use imbl::Vector;
 use mish_core::drawing::{Mask, MaskMode, Shape, ShapeKind};
 use mish_core::effect::Effect;
@@ -167,10 +168,16 @@ pub(super) struct Reader<'a> {
     pub unnamed: usize,
     pub sheets: Vec<Sheet>,
     pub pictures: Vec<Picture>,
+    stop: &'a Stop,
 }
 
 impl<'a> Reader<'a> {
-    pub fn new(names: &'a Names<'a>, canvas: Rect, fonts: &'a texts::Fonts) -> Reader<'a> {
+    pub fn new(
+        names: &'a Names<'a>,
+        canvas: Rect,
+        fonts: &'a texts::Fonts,
+        stop: &'a Stop,
+    ) -> Reader<'a> {
         Reader {
             names,
             fonts,
@@ -183,7 +190,13 @@ impl<'a> Reader<'a> {
             unnamed: 0,
             sheets: Vec::new(),
             pictures: Vec::new(),
+            stop,
         }
+    }
+
+    /// There is no use in going on: nothing will come of the drawing.
+    pub fn is_over(&self) -> bool {
+        self.shapes > MAX_SHAPES || self.stop.is_asked()
     }
 
     pub fn id(&mut self) -> Id {

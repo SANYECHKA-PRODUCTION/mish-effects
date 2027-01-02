@@ -169,6 +169,8 @@ pub struct MishApp {
     store: Option<Store>,
     /// What to do once the save under way has worked.
     after_save: Option<After>,
+    /// What to do once the files on their way into the project are there.
+    after_work: Option<After>,
     /// Projects never saved, left behind by a killed program.
     left_behind: Vec<Session>,
     /// They are still to be shown to the user.
@@ -482,6 +484,7 @@ impl MishApp {
             expressions: crate::expressions::Expressions::new(cc.egui_ctx.clone()),
             store: launch.store,
             after_save: None,
+            after_work: None,
             left_behind: Vec::new(),
             offer_left: false,
             backdrop: Default::default(),

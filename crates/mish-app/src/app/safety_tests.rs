@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Safety of work as the user meets it: a project never saved is offered at the next start,
-//! a project open in another window opens as a copy, earlier versions come back, and the
-//! window waits for a save.
+//! a project open in another window opens as a copy, earlier versions come back, files arrive
+//! in the project they were dropped on, and the window waits for a save.
 
+use super::scenario::Dropped;
 use super::{Launch, MishApp};
 use crate::actions::Action;
 use crate::dialogs::{After, Dialog};
+use crate::files::Done;
 use crate::i18n::Lang;
 use crate::session::{Access, Session};
 use egui_kittest::Harness;
@@ -84,6 +86,30 @@ fn add(s: &mut Session, name: &str) {
     s.flush_journal();
 }
 
+/// A project on the disk with one composition of the same name.
+fn made(dir: &Path, name: &str) -> PathBuf {
+    let file = dir.join(format!("{name}.mish"));
+    let mut s = Session::untitled_in(access(dir).store);
+    add(&mut s, name);
+    assert!(s.save_as_now(&file));
+    file
+}
+
+/// A window with the first of two projects, and a drawing to import, which needs no helper.
+fn two_projects(dir: &Path) -> (Window, [PathBuf; 2], PathBuf) {
+    let files = ["Monday", "Tuesday"].map(|name| made(dir, name));
+    let drawing = dir.join("logo.svg");
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48">
+        <rect width="20" height="10" fill="red"/></svg>"#;
+    std::fs::write(&drawing, svg).expect("written");
+    let s = Session::open(&files[0], &access(dir)).expect("opens");
+    (window(dir, Some(s), None), files, drawing)
+}
+
+fn has_open(a: &MishApp, file: &Path) -> bool {
+    a.session.as_ref().and_then(|s| s.path.as_deref()) == Some(file)
+}
+
 fn comps(h: &Window) -> Vec<String> {
     let s = h.state().session.as_ref().expect("session");
     let items = &s.doc.project().items;
@@ -160,14 +186,7 @@ fn a_project_open_in_another_window_opens_as_a_copy() {
 #[test]
 fn a_project_that_the_system_asks_for_opens_in_the_window() {
     let dir = scratch("asked");
-    let made = |name: &str| {
-        let file = dir.join(format!("{name}.mish"));
-        let mut s = Session::untitled_in(access(&dir).store);
-        add(&mut s, name);
-        assert!(s.save_as_now(&file));
-        file
-    };
-    let [first, second, third] = ["First", "Second", "Third"].map(made);
+    let [first, second, third] = ["First", "Second", "Third"].map(|name| made(&dir, name));
     let (system, asked) = std::sync::mpsc::channel();
     // The program was started for it: it is there before the window is.
     system.send(first.clone()).expect("a window");
@@ -213,6 +232,123 @@ fn a_project_that_the_system_asks_for_opens_in_the_window() {
     click(&mut h, "Don't Save");
     wait(&mut h, |a| !a.jobs.busy());
     assert_eq!(comps(&h), ["Third"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// However soon another project is opened after them.
+#[test]
+fn files_arrive_in_the_project_they_were_dropped_on() {
+    let dir = scratch("dropped");
+    let (mut h, [monday, tuesday], drawing) = two_projects(&dir);
+    // Something else for this project goes on until the test lets it end.
+    let (end, ends) = std::sync::mpsc::channel::<()>();
+    h.state_mut().jobs.spawn_here(move || {
+        let _ = ends.recv();
+        Done::Parts(String::new(), Vec::new(), Vec::new())
+    });
+    for file in [drawing, tuesday.clone()] {
+        let dropped = std::sync::Arc::new(Dropped(file));
+        h.input_mut().dropped_files.push(dropped);
+        h.step();
+    }
+    // Whoever asked for the project is told why it is not there, all the time.
+    let waits = "The other project opens as soon as the files for this one are read";
+    h.get_by_label(waits);
+    wait(&mut h, |a| {
+        let s = a.session.as_ref().expect("session");
+        s.doc.project().items.len() == 2
+    });
+    h.get_by_label(waits);
+    assert_eq!(h.state().dialog, Dialog::None);
+    end.send(()).expect("it waits");
+    wait(&mut h, |a| !a.jobs.busy());
+    assert!(h.query_by_label(waits).is_none());
+    assert_eq!(comps(&h), ["Monday", "logo"]);
+    // The drawing is a change like any other, so it is asked about.
+    let Dialog::Unsaved(next) = &h.state().dialog else {
+        panic!("not asked: {:?}", h.state().dialog);
+    };
+    assert_eq!(*next, After::Open(tuesday.clone()));
+    let save = h.get_all_by_label("Save").last().expect("button");
+    save.click();
+    h.run_steps(4);
+    wait(&mut h, |a| has_open(a, &tuesday));
+    assert_eq!(comps(&h), ["Tuesday"]);
+    assert!(!h.state().is_dirty());
+    assert_eq!(mish_project::load(&monday).expect("loads").items.len(), 2);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn files_read_for_a_project_that_is_gone_do_not_go_into_the_next() {
+    let dir = scratch("gone");
+    let (mut h, [_, tuesday], drawing) = two_projects(&dir);
+    h.state_mut().import(vec![drawing]);
+    let next = Session::open(&tuesday, &access(&dir)).expect("opens");
+    h.state_mut().replace_session(next);
+    wait(&mut h, |a| !a.jobs.busy());
+    assert_eq!(comps(&h), ["Tuesday"]);
+    assert!(!h.state().is_dirty());
+    let said = "One file was not imported: another project was opened first";
+    assert_eq!(h.state().notice.as_deref(), Some(said));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_import_is_stopped_from_the_status_bar() {
+    let dir = scratch("stopped");
+    let (mut h, [_, tuesday], drawing) = two_projects(&dir);
+    // As many letters as there may be take many seconds.
+    let text = "a".repeat(mish_interop::svg::MAX_LETTERS);
+    let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg"><text>{text}</text></svg>"#);
+    std::fs::write(&drawing, svg).expect("written");
+    h.state_mut().import(vec![drawing]);
+    wait(&mut h, |a| a.jobs.is_reading());
+    // The project that waits for it does not open then, without the files that were given.
+    h.state_mut().leave(After::Open(tuesday));
+    h.run_steps(2);
+    h.get_by_label("Cancel").click();
+    h.run_steps(2);
+    let asked = Instant::now();
+    wait(&mut h, |a| !a.jobs.busy());
+    assert!(asked.elapsed() < Duration::from_secs(2));
+    assert_eq!(comps(&h), ["Monday"]);
+    assert!(!h.state().is_dirty());
+    let said = h.state().notice.as_deref();
+    assert_eq!(said, Some("The import was stopped"));
+    assert!(h.query_by_label("Cancel").is_none());
+    assert_eq!(h.state().dialog, Dialog::None);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_question_about_files_is_answered_before_the_project_is_left() {
+    let dir = scratch("asks");
+    let (mut h, [_, tuesday], _) = two_projects(&dir);
+    let plates = dir.join("plates");
+    std::fs::create_dir(&plates).expect("folder");
+    for n in 1..=3 {
+        std::fs::write(plates.join(format!("p_{n:02}.png")), b"").expect("written");
+    }
+    h.state_mut().import(vec![plates]);
+    wait(&mut h, |a| !a.jobs.busy());
+    assert!(matches!(h.state().dialog, Dialog::Sequences(_)));
+    h.state_mut().leave(After::Open(tuesday.clone()));
+    h.run_steps(4);
+    assert!(matches!(h.state().dialog, Dialog::Sequences(_)));
+    assert_eq!(comps(&h), ["Monday"]);
+    click(&mut h, "Cancel");
+    wait(&mut h, |a| has_open(a, &tuesday));
+    assert_eq!(comps(&h), ["Tuesday"]);
+
+    // A window about something in a project goes with it: its number is another thing's now.
+    let id = h.state().active_comp.expect("open");
+    h.state_mut().comp_settings_dialog(id);
+    h.run_steps(2);
+    assert!(matches!(h.state().dialog, Dialog::Comp(_)));
+    h.state_mut().replace_session(Session::untitled());
+    h.run_steps(2);
+    assert_eq!(h.state().dialog, Dialog::None);
     let _ = std::fs::remove_dir_all(dir);
 }
 

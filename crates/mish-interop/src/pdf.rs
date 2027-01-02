@@ -16,6 +16,7 @@ mod tests;
 mod tree;
 
 use crate::svg::{Drawing, Error, LeftOut, MAX_BYTES, Names, What};
+use crate::{STACK, Stop};
 use hayro_interpret::hayro_syntax::{DecryptionError, LoadPdfError, Pdf};
 use hayro_interpret::{
     Context, InterpreterCache, InterpreterSettings, InterpreterWarning, TransformExt,
@@ -32,8 +33,6 @@ use std::time::{Duration, Instant};
 const TIME: Duration = Duration::from_secs(60);
 /// How much longer the thread is waited for: it looks at the time with everything it draws.
 const GRACE: Duration = Duration::from_secs(5);
-/// Forms, groups and masks lie in each other, and each takes some of the stack.
-const STACK: usize = 64 << 20;
 
 /// What was left out so far: how often, and the name of the first.
 type Left = BTreeMap<What, (usize, String)>;
@@ -46,7 +45,7 @@ struct Written {
 }
 
 /// Why going through a page was given up, thrown through the library that goes through it.
-struct Stop(Error);
+struct GivenUp(Error);
 
 fn note(left: &mut Left, what: What, at: &str) {
     let known = left.entry(what).or_insert_with(|| (0, at.to_owned()));
@@ -66,17 +65,22 @@ pub fn is_postscript(data: &[u8]) -> bool {
 
 /// Read the first page of a PDF file.
 pub fn read(data: &[u8], names: &Names<'_>) -> Result<Drawing, Error> {
+    read_until(data, names, &Stop::default())
+}
+
+pub(crate) fn read_until(data: &[u8], names: &Names<'_>, stop: &Stop) -> Result<Drawing, Error> {
     if data.len() > MAX_BYTES {
         return Err(Error::TooLarge);
     }
-    let data = data.to_vec();
+    let (data, asked) = (data.to_vec(), stop.clone());
     let (send, receive) = mpsc::channel();
     std::thread::Builder::new()
         .name("pdf".to_owned())
         .stack_size(STACK)
         .spawn(move || {
-            let all = catch_unwind(AssertUnwindSafe(|| written(data, Instant::now() + TIME)));
-            let all = all.unwrap_or_else(|why| match why.downcast::<Stop>() {
+            let until = Instant::now() + TIME;
+            let all = catch_unwind(AssertUnwindSafe(|| written(data, until, asked)));
+            let all = all.unwrap_or_else(|why| match why.downcast::<GivenUp>() {
                 Ok(stop) => Err(stop.0),
                 Err(_) => Err(broken()),
             });
@@ -89,7 +93,7 @@ pub fn read(data: &[u8], names: &Names<'_>) -> Result<Drawing, Error> {
         Err(mpsc::RecvTimeoutError::Timeout) => return Err(Error::TooLong),
         Err(mpsc::RecvTimeoutError::Disconnected) => return Err(broken()),
     };
-    let drawing = crate::svg::read_with(page.svg.as_bytes(), names, &page.pictures);
+    let drawing = crate::svg::read_with(page.svg.as_bytes(), names, &page.pictures, stop);
     let mut drawing = drawing.map_err(|e| match e {
         Error::NotSvg(why) => Error::NotPdf(why),
         e => e,
@@ -112,7 +116,7 @@ fn broken() -> Error {
 
 // NOTE: the library unpacks a stream to its end, however large that is, and no limit can be set
 // from here. A small file made for it can take all the memory.
-fn written(data: Vec<u8>, until: Instant) -> Result<Written, Error> {
+fn written(data: Vec<u8>, until: Instant, stop: Stop) -> Result<Written, Error> {
     let pdf = Pdf::new(data).map_err(|e| match e {
         LoadPdfError::Decryption(DecryptionError::PasswordProtected) => Error::Locked,
         e => Error::NotPdf(e.to_string()),
@@ -151,7 +155,7 @@ fn written(data: Vec<u8>, until: Instant) -> Result<Written, Error> {
     let cache = InterpreterCache::new();
     let to = first.initial_transform(true).to_kurbo();
     let mut context = Context::new(to, canvas, &cache, pdf.xref(), settings);
-    let mut page = Page::new(canvas, until);
+    let mut page = Page::new(canvas, until, stop);
     interpret_page(first, &mut context, &mut page);
     let (svg, pictures, mut left) = page.finish();
     if pages.len() > 1 {

@@ -4,12 +4,14 @@
 //! Errors of the libraries and of the system are written for a log, in English. What a person
 //! can do something about has a message of its own here; anything else is shown as it is.
 
+use crate::actions::Action;
 use crate::i18n::{tr, trf};
+use fluent_bundle::FluentValue;
 use mish_audio::player::PlayError;
 use mish_export::{ExportError, Unfit};
 use mish_media::client::MediaError;
 use mish_media::proto::ErrorKind as Helper;
-use mish_project::LoadError;
+use mish_project::{LoadError, MAX_BYTES_AFTER_IMPORT, MAX_PROJECT_BYTES, NoRoom, SaveError};
 use mish_render::RenderError;
 use mish_render::plan::PlanError;
 use std::error::Error;
@@ -33,6 +35,23 @@ fn known(e: &(dyn Error + 'static)) -> Option<String> {
     }
     if let Some(e) = e.downcast_ref::<LoadError>() {
         return of_project(e);
+    }
+    match e.downcast_ref::<SaveError>() {
+        Some(SaveError::ReadOnly) => {
+            let place = tr(Action::SaveAs.label_key());
+            return Some(trf("why-file-read-only", &[("where", place.into())]));
+        }
+        Some(SaveError::TooLarge(_)) => {
+            return Some(trf(
+                "why-project-large",
+                &[("n", gigabytes(MAX_PROJECT_BYTES))],
+            ));
+        }
+        _ => {}
+    }
+    if e.is::<NoRoom>() {
+        let most = gigabytes(MAX_BYTES_AFTER_IMPORT);
+        return Some(trf("why-drawing-no-room", &[("n", most)]));
     }
     if let Some(e) = e.downcast_ref::<MediaError>() {
         return of_media(e);
@@ -64,6 +83,10 @@ fn known(e: &(dyn Error + 'static)) -> Option<String> {
         Some(_) => None,
         None => of_plan(e.downcast_ref()?),
     }
+}
+
+fn gigabytes(bytes: u64) -> FluentValue<'static> {
+    i64::try_from(bytes >> 30).unwrap_or(i64::MAX).into()
 }
 
 fn of_system(e: &io::Error) -> Option<String> {

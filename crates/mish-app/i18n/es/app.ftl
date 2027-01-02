@@ -67,6 +67,7 @@ status-no-sound = Reproducción sin sonido: { $why }
 status-no-media = No se puede mostrar el material: falta el asistente multimedia
 status-version = v{ $version }  alpha
 status-opening = Abriendo { $path }…
+status-opens-after-files = El otro proyecto se abrirá en cuanto se lean los archivos de este
 status-new-shape-layer = Capa de forma nueva: dibuje en ella con las herramientas junto a la imagen, o añada formas en la línea de tiempo
 status-open-failed = No se pudo abrir { $path }: { $why }
 status-nothing-to-paste = Estos fotogramas clave no encajan: seleccione una capa no bloqueada con la misma propiedad
@@ -98,6 +99,12 @@ status-import-failed = { $n ->
         [one] No se pudo importar un archivo
        *[other] No se pudieron importar { $n } archivos
     }: { $why }
+status-import-too-late = { $n ->
+        [one] No se importó un archivo
+       *[other] No se importaron { $n } archivos
+    }: antes se abrió otro proyecto
+status-import-stopped = Importación detenida
+status-crashed = El trabajo terminó de forma inesperada
 
 drop-hint = Suelte para importar o para abrir un proyecto
 
@@ -166,9 +173,11 @@ why-not-found = no se encontró el archivo o la carpeta
 why-denied = acceso denegado
 why-disk-full = no queda espacio en el disco
 why-read-only = el disco es de solo lectura
+why-file-read-only = el archivo es de solo lectura; «{ $where }» escribe en otro
 why-damaged = no es un proyecto de MISH o está dañado ({ $detail })
 why-newer = se guardó con una versión más reciente de MISH Effects
 why-too-large = el archivo es demasiado grande
+why-project-large = el proyecto supera los { $n } GB y no se podría volver a abrir; elimine algo de él
 why-no-device = no hay ningún dispositivo de sonido
 why-device-rate = el dispositivo de sonido funciona a { $rate } Hz, que no se admite
 why-helper-missing = falta la parte del programa que lee los medios; vuelva a instalar el programa
@@ -188,6 +197,9 @@ why-drawing-pdf = no es un archivo PDF o está dañado ({ $why })
 why-drawing-locked = el archivo está bloqueado con una contraseña
 why-drawing-postscript = el archivo no contiene un PDF; guárdelo de nuevo con contenido PDF
 why-drawing-slow = la lectura de la página tarda demasiado
+why-drawing-letters = el dibujo tiene más de { $n } letras
+why-drawing-style = las hojas de estilo del archivo son demasiado largas
+why-drawing-no-room = con él, el proyecto superaría los { $n } GB
 why-picture-too-large = { $w } × { $h } es más de lo que puede dibujar la tarjeta gráfica
 why-too-deep = las composiciones están anidadas a demasiada profundidad
 why-too-many-layers = hay demasiadas capas en el fotograma

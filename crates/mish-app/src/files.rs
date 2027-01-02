@@ -12,16 +12,19 @@ use mish_core::frames::{frame_number, is_picture, sequence_frame_path};
 use mish_core::history::Gesture;
 use mish_core::project::{Footage, SoundTrack};
 use mish_core::{FrameRate, Id, Project};
+use mish_interop::Stop;
 use mish_interop::svg::Drawing;
 use mish_media::client::{MediaClient, OpenOptions};
 use mish_media::sequences::{self, Found};
+use mish_project::Room;
 use mish_project::collect::CollectReport;
 use mish_project::relink;
 use mish_project::store::Store;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Weak};
 
 /// File types that become footage, by extension.
 pub const MEDIA: &[&str] = &[
@@ -374,12 +377,29 @@ pub enum Done {
     Told(Told),
     /// A file, its sound tracks and its layers.
     Parts(String, Vec<SoundTrack>, Vec<String>),
+    /// So many files were to be imported into a project that is not in the window any more.
+    TooLate(usize),
+    /// The import of so many files was stopped, and nothing of it comes in.
+    Stopped(usize),
+    /// A fault of the program, or of a library that reads files, ended the work.
+    Crashed,
+}
+
+impl Done {
+    /// What is left to say of work whose project is gone.
+    fn too_late(self) -> Option<Done> {
+        let files = match self {
+            Done::Found(plan) => plan.entries.len() + plan.failed.len(),
+            Done::Imported(batch) => batch.files.len(),
+            Done::Stopped(files) => files,
+            _ => 0,
+        };
+        (files > 0).then_some(Done::TooLate(files))
+    }
 }
 
 /// What files say of their colour where a project had to guess.
 pub struct Told {
-    /// Which project it was, by [`Jobs::ask_for_spaces`].
-    pub project: u64,
     /// The change that guessed.
     pub gesture: Gesture,
     pub spaces: Vec<(Guess, String)>,
@@ -427,11 +447,23 @@ impl Copying {
 
 /// Background work started from the interface.
 pub struct Jobs {
-    tx: Sender<Done>,
-    rx: Receiver<Done>,
+    tx: Sender<Ended>,
+    rx: Receiver<Ended>,
     ctx: egui::Context,
     running: usize,
+    /// Counts the projects that were in the window; the last one is there now.
+    project: u64,
+    /// How much of what runs is for that one.
+    here: usize,
     copying: Option<Arc<Copying>>,
+    /// What stops each import, for as long as it goes on.
+    reading: Vec<Weak<Stop>>,
+}
+
+/// Work that ended, and the project it was for, if it was for one.
+struct Ended {
+    project: Option<u64>,
+    done: Done,
 }
 
 impl Jobs {
@@ -442,7 +474,10 @@ impl Jobs {
             rx,
             ctx,
             running: 0,
+            project: 0,
+            here: 0,
             copying: None,
+            reading: Vec::new(),
         }
     }
 
@@ -450,18 +485,43 @@ impl Jobs {
         self.running > 0
     }
 
-    pub fn spawn(&mut self, work: impl FnOnce() -> Done + Send + 'static) {
+    /// Something is under way that will change the project in the window.
+    pub fn busy_here(&self) -> bool {
+        self.here > 0
+    }
+
+    /// Another project is in the window. What was started for the one before is not for it,
+    /// though it may well have items with the same numbers.
+    pub fn change_project(&mut self) {
+        self.project += 1;
+        self.here = 0;
+        self.stop_reading();
+    }
+
+    /// Start work that is for the window, whichever project it has in the end.
+    fn spawn(&mut self, work: impl FnOnce() -> Done + Send + 'static) {
+        self.start(None, work);
+    }
+
+    /// Start work for the project in the window. No other one is given what comes of it.
+    pub fn spawn_here(&mut self, work: impl FnOnce() -> Done + Send + 'static) {
+        self.start(Some(self.project), work);
+    }
+
+    fn start(&mut self, project: Option<u64>, work: impl FnOnce() -> Done + Send + 'static) {
         let tx = self.tx.clone();
         let ctx = self.ctx.clone();
-        self.running += 1;
         let started = std::thread::Builder::new()
             .name("mish-files".into())
             .spawn(move || {
-                let _ = tx.send(work());
+                // Somebody waits for the end of it, whatever that is.
+                let done = catch_unwind(AssertUnwindSafe(work)).unwrap_or(Done::Crashed);
+                let _ = tx.send(Ended { project, done });
                 ctx.request_repaint();
             });
-        if started.is_err() {
-            self.running -= 1;
+        if started.is_ok() {
+            self.running += 1;
+            self.here += usize::from(project.is_some());
         }
     }
 
@@ -507,12 +567,12 @@ impl Jobs {
 
     /// Look for files to import in what the user chose, to go into a folder of the project.
     pub fn look(&mut self, paths: Vec<PathBuf>, into: Option<Id>) {
-        self.spawn(move || Done::Found(Plan::look(paths, into)));
+        self.spawn_here(move || Done::Found(Plan::look(paths, into)));
     }
 
     /// Look at a file that an item is to show from now on.
     pub fn look_to_replace(&mut self, file: PathBuf, item: Id) {
-        self.spawn(move || {
+        self.spawn_here(move || {
             let mut plan = Plan::look(vec![file], None);
             plan.replace = Some(item);
             Done::Found(plan)
@@ -521,7 +581,7 @@ impl Jobs {
 
     /// Look for the missing files of a project under a folder.
     pub fn relink(&mut self, project: Project, folder: PathBuf) {
-        self.spawn(move || {
+        self.spawn_here(move || {
             let lost = relink::missing(&project).len();
             Done::Relinked(relink::search(&project, &[folder]), lost)
         });
@@ -553,15 +613,24 @@ impl Jobs {
         self.copying.as_deref()
     }
 
-    /// Read media files for import. `managed`: the project manages colour, so files'
-    /// colour tags are used. `rate` is how fast sequences play.
-    pub fn import(&mut self, plan: Plan, managed: bool, rate: FrameRate) {
+    /// Read media files for import into `project`. `rate` is how fast sequences play.
+    pub fn import(&mut self, plan: Plan, project: Project, rate: FrameRate) {
         let names = drawings::names();
-        self.spawn(move || {
+        // Files' colour tags are used if the project manages colour.
+        let managed = project.settings.working_space.is_some();
+        let stop = Arc::new(Stop::default());
+        self.reading.retain(|r| r.strong_count() > 0);
+        self.reading.push(Arc::downgrade(&stop));
+        self.spawn_here(move || {
             // Drawings are read here, without the helper that reads the others.
             let mut client = None;
+            let mut room = None;
             let mut files: Vec<Imported> = Vec::new();
+            let all = plan.entries.len() + plan.failed.len();
             for e in plan.entries {
+                if stop.is_asked() {
+                    break;
+                }
                 let (path, sequence) = match e.found {
                     Found::File(f) => (f, None),
                     Found::Sequence { first, range } => (first, Some((range, rate))),
@@ -575,9 +644,11 @@ impl Jobs {
                 } else if plan.replace.is_some() {
                     Err(tr("drawing-not-footage").to_owned())
                 } else {
-                    drawings::read(&path, &names).map(|(name, mut d)| {
+                    let room = room.get_or_insert_with(|| Room::beside(&project));
+                    drawings::read(&path, names, &stop).and_then(|(name, mut d)| {
+                        drawings::fit(&d, room)?;
                         let pictures = pictures(&mut client, &path, &mut d, managed);
-                        (name, Content::Drawing(d, pictures))
+                        Ok((name, Content::Drawing(d, pictures)))
                     })
                 };
                 files.push(Imported {
@@ -585,6 +656,10 @@ impl Jobs {
                     path,
                     result,
                 });
+            }
+            // All of it or nothing: half an import would have to be looked through.
+            if stop.is_asked() {
+                return Done::Stopped(all);
             }
             files.extend(plan.failed.into_iter().map(|(path, why)| Imported {
                 folder: None,
@@ -600,9 +675,21 @@ impl Jobs {
         });
     }
 
+    /// Files are being read for an import.
+    pub fn is_reading(&self) -> bool {
+        self.reading.iter().any(|r| r.strong_count() > 0)
+    }
+
+    /// Nothing is to come of the imports that go on.
+    pub fn stop_reading(&mut self) {
+        for r in self.reading.drain(..).filter_map(|r| r.upgrade()) {
+            r.ask();
+        }
+    }
+
     /// Ask a file for its sound tracks and layers. One that does not open says nothing.
     pub fn ask_for_parts(&mut self, file: String) {
-        self.spawn(move || {
+        self.spawn_here(move || {
             let read = MediaClient::new()
                 .map_err(|e| why(&e))
                 .and_then(|mut c| read(&mut c, Path::new(&file), None, false, false));
@@ -613,8 +700,8 @@ impl Jobs {
     }
 
     /// Ask files for their colour space. One that does not open says nothing.
-    pub fn ask_for_spaces(&mut self, guesses: Vec<Guess>, project: u64, gesture: Gesture) {
-        self.spawn(move || {
+    pub fn ask_for_spaces(&mut self, guesses: Vec<Guess>, gesture: Gesture) {
+        self.spawn_here(move || {
             let mut spaces = Vec::new();
             if let Ok(mut client) = MediaClient::new() {
                 for g in guesses {
@@ -626,22 +713,30 @@ impl Jobs {
                     }
                 }
             }
-            Done::Told(Told {
-                project,
-                gesture,
-                spaces,
-            })
+            Done::Told(Told { gesture, spaces })
         });
     }
 
-    /// Finished work, newest last.
-    pub fn poll(&mut self) -> Vec<Done> {
-        let done: Vec<Done> = self.rx.try_iter().collect();
-        self.running = self.running.saturating_sub(done.len());
-        if done.iter().any(|d| matches!(d, Done::Collected(_))) {
-            self.copying = None;
+    /// The next finished work, the oldest first. One at a time, for it may be a project that
+    /// takes the place of the one which the rest was for.
+    pub fn poll(&mut self) -> Option<Done> {
+        loop {
+            let Ended { project, done } = self.rx.try_recv().ok()?;
+            self.running = self.running.saturating_sub(1);
+            if self.running == 0 || matches!(done, Done::Collected(_)) {
+                self.copying = None;
+            }
+            if project.is_none() {
+                return Some(done);
+            }
+            if project == Some(self.project) {
+                self.here = self.here.saturating_sub(1);
+                return Some(done);
+            }
+            if let Some(said) = done.too_late() {
+                return Some(said);
+            }
         }
-        done
     }
 }
 
@@ -715,6 +810,66 @@ fn pictures(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_was_found_for_one_project_is_not_given_to_another() {
+        let mut jobs = Jobs::new(egui::Context::default());
+        let all = |jobs: &mut Jobs| {
+            let mut all = Vec::new();
+            while jobs.busy() {
+                all.extend(jobs.poll());
+                std::thread::yield_now();
+            }
+            all
+        };
+        let read = || {
+            Done::Imported(Batch {
+                replace: Some(Id(1)),
+                into: None,
+                folders: Vec::new(),
+                files: vec![Imported {
+                    folder: None,
+                    path: "a.png".into(),
+                    result: Err(String::new()),
+                }],
+            })
+        };
+        jobs.spawn_here(read);
+        assert!(jobs.busy_here());
+        assert!(matches!(all(&mut jobs)[..], [Done::Imported(_)]));
+        assert!(!jobs.busy_here());
+
+        // What has no files to lose is not worth a word.
+        jobs.spawn_here(read);
+        jobs.spawn_here(|| Done::Relinked(Vec::new(), 1));
+        jobs.change_project();
+        assert!(jobs.busy() && !jobs.busy_here());
+        assert!(matches!(all(&mut jobs)[..], [Done::TooLate(1)]));
+        // An import is stopped when its project goes.
+        jobs.spawn_here(|| Done::Stopped(2));
+        jobs.change_project();
+        assert!(matches!(all(&mut jobs)[..], [Done::TooLate(2)]));
+        // A project that is opened is for the window.
+        jobs.spawn(|| Done::LeftBehind(Vec::new()));
+        jobs.change_project();
+        assert!(matches!(all(&mut jobs)[..], [Done::LeftBehind(_)]));
+    }
+
+    #[test]
+    fn work_that_crashes_has_an_end_too() {
+        let mut jobs = Jobs::new(egui::Context::default());
+        jobs.spawn_here(|| panic!("a fault in a library"));
+        let start = std::time::Instant::now();
+        let end = loop {
+            if let Some(end) = jobs.poll() {
+                break end;
+            }
+            assert!(start.elapsed().as_secs() < 20, "nothing comes");
+            std::thread::yield_now();
+        };
+        assert!(matches!(end, Done::Crashed));
+        assert!(!jobs.busy() && !jobs.busy_here());
+    }
 
     #[test]
     fn a_folder_is_looked_through_with_the_folders_in_it() {

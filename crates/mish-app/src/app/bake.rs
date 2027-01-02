@@ -35,7 +35,7 @@ impl MishApp {
         };
         let project = s.doc.project().clone();
         self.notice = Some(tr("status-baking").to_owned());
-        self.jobs.spawn(move || {
+        self.jobs.spawn_here(move || {
             let made = mish_expr::bake(&project, mish_render::plan::host(), &all);
             Done::Baked(Box::new(Baked { project, made }))
         });

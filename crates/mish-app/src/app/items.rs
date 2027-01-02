@@ -160,13 +160,10 @@ impl MishApp {
             self.notice = Some(tr("status-nothing-to-import").to_owned());
             return;
         }
-        let managed = self
-            .session
-            .as_ref()
-            .is_some_and(|s| s.doc.project().settings.working_space.is_some());
+        let Some(s) = &self.session else { return };
         let n = plan.entries.len() as i64;
         self.notice = Some(trf("status-importing", &[("n", n.into())]));
-        self.jobs.import(plan, managed, rate);
+        self.jobs.import(plan, s.doc.project().clone(), rate);
     }
 
     pub(super) fn add_imported(&mut self, mut batch: files::Batch) {

@@ -16,6 +16,10 @@
 - Renders can wait: Pause gives the graphics card back, and Go On carries on. The queue says how much time is left, and a log keeps what was rendered, when, how long it took and what went wrong.
 - Before the start the queue says which files and fonts are missing, and whether the disk may be too small.
 - A render that waits in the queue stays with the project it was made for when another one is opened. Before, it rendered whatever had the same number there, into the old file. Its frames follow the composition when that gets another length or frame rate, and a `#` in the name of a folder stays where it is instead of becoming a number.
+- Files go into the project they were dropped on, also when another one is opened before they are read: that one waits, and what came in is asked about like any other change. Before, they arrived in the project that was opened.
+- Save leaves a project file alone that can only be read, and says so; it used to replace it and make it writable. The mode of a file stays as it was, too.
+- A drawing with more than 40 000 letters, or with style sheets that take minutes to go through, is refused at once and says why; a small SVG file could take all the memory. Every import can be stopped in the status bar, and nothing of it comes in then.
+- `mish-cli` opens every project that the window does. It stopped at 256 MB, and a large map had become more than that. Both read and write up to 4 GB now, and a drawing that would make a project larger than 1 GB is refused before it comes in.
 
 ## 0.2.1, January 2027
 

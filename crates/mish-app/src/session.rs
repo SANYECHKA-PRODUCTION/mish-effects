@@ -460,7 +460,7 @@ impl Drop for Session {
 
 /// Read a project file; relative paths in it start from the folder of `original`.
 fn load(file: &Path, original: &Path) -> Result<(mish_core::Project, Vec<u8>), OpenError> {
-    let bytes = std::fs::read(file).map_err(|e| unread(file, &e))?;
+    let bytes = mish_project::read(file).map_err(|e| unread(file, &e))?;
     let project = mish_project::from_bytes(&bytes, &mish_project::base_dir(original))
         .map_err(|e| unread(file, &e))?;
     Ok((project, bytes))
@@ -539,6 +539,64 @@ mod tests {
         let back = Session::open(&file, &Access::default()).expect("opens");
         assert_eq!(names(&back), ["saved", "not saved", "after"]);
         assert!(back.is_dirty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_project_that_can_only_be_read_is_not_saved_over() {
+        let dir = scratch("read-only");
+        let access = store(&dir);
+        let file = dir.join("master.mish");
+        let mut s = Session::untitled_in(access.store.clone());
+        add(&mut s, "approved");
+        assert!(s.save_as_now(&file));
+        let written = std::fs::read(&file).expect("there");
+        let before = std::fs::metadata(&file).expect("there").permissions();
+        let mut closed = before.clone();
+        closed.set_readonly(true);
+        std::fs::set_permissions(&file, closed.clone()).expect("read-only");
+
+        add(&mut s, "a change");
+        s.save().expect("started");
+        assert!(!s.settle());
+        // It says what can be done, and the work is where it was.
+        let place = tr(crate::actions::Action::SaveAs.label_key());
+        let why = trf("why-file-read-only", &[("where", place.into())]);
+        assert_eq!(s.status, trf("status-save-failed", &[("why", why.into())]));
+        assert!(s.is_dirty());
+        assert_eq!(std::fs::read(&file).expect("there"), written);
+        let now = std::fs::metadata(&file).expect("there").permissions();
+        assert_eq!(now, closed);
+        drop(s);
+        let mut s = Session::open(&file, &access).expect("opens");
+        assert_eq!(names(&s), ["approved", "a change"]);
+
+        let other = dir.join("mine.mish");
+        assert!(s.save_as_now(&other));
+        assert_eq!(s.path.as_deref(), Some(&*other));
+        assert_eq!(mish_project::load(&other).expect("loads").items.len(), 2);
+        assert_eq!(std::fs::read(&file).expect("there"), written);
+        // Windows deletes no file that is read-only.
+        let _ = std::fs::set_permissions(&file, before);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // Windows would keep room on the disk for all of it.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_larger_than_a_project_can_be_is_not_read() {
+        let dir = scratch("too-large");
+        let file = dir.join("large.mish");
+        // It has that size, and next to nothing of it is on the disk.
+        let f = std::fs::File::create(&file).expect("made");
+        f.set_len(mish_project::MAX_PROJECT_BYTES + 1).expect("set");
+        drop(f);
+        for open in [Session::open, Session::open_saved] {
+            let Err(OpenError::Failed(e)) = open(&file, &Access::default()) else {
+                panic!("it is too large");
+            };
+            assert_eq!(e.why, tr("why-too-large"));
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 

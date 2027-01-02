@@ -219,21 +219,30 @@ impl MishApp {
         });
     }
 
-    /// How far collecting is, with a way to stop it.
-    pub(super) fn collecting(&self, ui: &mut egui::Ui) {
-        let Some(progress) = self.jobs.collecting() else {
-            return;
+    /// How far collecting is, and a way to stop it or the reading of files for an import.
+    pub(super) fn stoppable(&mut self, ui: &mut egui::Ui) {
+        let stop = |ui: &mut egui::Ui| {
+            let text = egui::RichText::new(tr("button-cancel")).size(11.0);
+            ui.link(text).clicked()
         };
-        let Progress { done, all } = progress.now();
-        let percent = (done as f64 / all.max(1) as f64 * 100.0) as i64;
-        let text = trf("status-collecting", &[("percent", percent.into())]);
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new(text).size(11.0));
-        let stop = egui::RichText::new(tr("button-cancel")).size(11.0);
-        if ui.link(stop).clicked() {
-            progress.stop();
+        if let Some(progress) = self.jobs.collecting() {
+            let Progress { done, all } = progress.now();
+            let percent = (done as f64 / all.max(1) as f64 * 100.0) as i64;
+            let text = trf("status-collecting", &[("percent", percent.into())]);
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new(text).size(11.0));
+            if stop(ui) {
+                progress.stop();
+            }
+            let soon = std::time::Duration::from_millis(200);
+            ui.ctx().request_repaint_after(soon);
+        } else if self.jobs.is_reading() {
+            ui.add_space(8.0);
+            if stop(ui) {
+                self.jobs.stop_reading();
+                // All is as before: the project that waits for the files does not open either.
+                self.after_work = None;
+            }
         }
-        let soon = std::time::Duration::from_millis(200);
-        ui.ctx().request_repaint_after(soon);
     }
 }

@@ -4,7 +4,7 @@
 use mish_core::testgen::{Rng, command};
 use mish_core::{Doc, Project, Value};
 use mish_project::journal::{Journal, journal_path, recover};
-use mish_project::{LoadError, SCHEMA_VERSION, from_bytes, load, save, to_bytes};
+use mish_project::{LoadError, SCHEMA_VERSION, SaveError, from_bytes, load, save, to_bytes};
 use proptest::prelude::*;
 use std::path::{Path, PathBuf};
 
@@ -108,6 +108,64 @@ fn atomic_save_leaves_no_temp_file() {
     save(&p, &file).expect("save over");
     assert_eq!(load(&file).expect("load"), p);
     assert!(!mish_project::temp_path(&file).exists());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The command line reads what the window wrote: it stopped at 256 MB.
+#[test]
+fn a_large_project_is_read() {
+    let dir = scratch("large");
+    let file = dir.join("map.mish");
+    let p = random_project(7, 40);
+    let mut bytes = save(&p, &file).expect("save");
+    // As long as one with a map in it, and quicker to go through.
+    bytes.resize((256 << 20) + 1, b' ');
+    std::fs::write(&file, bytes).expect("written");
+    assert_eq!(load(&file).expect("load"), p);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A rename asks nobody whether the file under that name may be written to.
+#[test]
+fn a_file_that_can_only_be_read_is_not_replaced() {
+    let dir = scratch("read-only");
+    let file = dir.join("master.mish");
+    let first = save(&random_project(2, 40), &file).expect("save");
+    let before = std::fs::metadata(&file).expect("there").permissions();
+    let mut closed = before.clone();
+    closed.set_readonly(true);
+    std::fs::set_permissions(&file, closed.clone()).expect("read-only");
+
+    let other = random_project(3, 40);
+    let refused = save(&other, &file).expect_err("it may not be written to");
+    assert!(matches!(refused, SaveError::ReadOnly), "{refused}");
+    assert_eq!(std::fs::read(&file).expect("there"), first);
+    let now = std::fs::metadata(&file).expect("there").permissions();
+    assert_eq!(now, closed);
+    assert!(!mish_project::temp_path(&file).exists());
+
+    // It is its owner's again.
+    std::fs::set_permissions(&file, before).expect("writable");
+    save(&other, &file).expect("save");
+    assert_eq!(load(&file).expect("load"), other);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_saved_file_keeps_its_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("mode");
+    let file = dir.join("a.mish");
+    let p = random_project(4, 40);
+    save(&p, &file).expect("save");
+    for mode in [0o600, 0o664, 0o640] {
+        let set = std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(&file, set).expect("set");
+        save(&p, &file).expect("save over");
+        let now = std::fs::metadata(&file).expect("there").permissions();
+        assert_eq!(now.mode() & 0o777, mode, "{mode:o}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 

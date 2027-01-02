@@ -16,10 +16,15 @@ use std::path::{Path, PathBuf};
 
 impl MishApp {
     /// Leave the current project for `after`, asking first if it has unsaved changes. A save
-    /// under way is waited for.
+    /// under way is waited for, and so are files on their way into the project, except when
+    /// the program is to end.
     pub(super) fn leave(&mut self, after: After) {
+        let ends = matches!(after, After::Quit | After::Restart);
+        let asks = matches!(self.dialog, Dialog::Sequences(_));
         if self.session.as_ref().is_some_and(Session::is_saving) {
             self.after_save = Some(after);
+        } else if !ends && (self.jobs.busy_here() || asks) {
+            self.after_work = Some(after);
         } else if self.is_dirty() {
             self.dialog = Dialog::Unsaved(after);
         } else {
@@ -175,6 +180,12 @@ impl MishApp {
         }
         self.session = Some(s);
         self.after_save = None;
+        self.after_work = None;
+        self.jobs.change_project();
+        // Its numbers are those of other items here.
+        if self.dialog.is_about_project() {
+            self.dialog = Dialog::None;
+        }
         self.times.clear();
         self.views.clear();
         self.timelines.clear();
@@ -189,7 +200,7 @@ impl MishApp {
 
     /// Finished background work: an opened project, imported files.
     pub(super) fn poll_jobs(&mut self) {
-        for done in self.jobs.poll() {
+        while let Some(done) = self.jobs.poll() {
             match done {
                 files::Done::Opened(_, Ok(s)) => {
                     self.notice = None;
@@ -221,12 +232,25 @@ impl MishApp {
                 files::Done::Collected(r) => self.collected(r),
                 files::Done::Baked(b) => self.baked(*b),
                 files::Done::Told(t) => self.spaces_told(&t),
+                files::Done::Stopped(_) => {
+                    self.notice = Some(tr("status-import-stopped").to_owned());
+                }
+                files::Done::Crashed => self.notice = Some(tr("status-crashed").to_owned()),
+                files::Done::TooLate(n) => {
+                    let n = i64::try_from(n).unwrap_or(i64::MAX);
+                    self.notice = Some(trf("status-import-too-late", &[("n", n.into())]));
+                }
                 files::Done::Parts(file, sounds, layers) => {
                     if let Dialog::Footage(form) = &mut self.dialog {
                         form.listed(&file, sounds, layers);
                     }
                 }
             }
+        }
+        // All that came in has been said, and asked about.
+        let quiet = !self.jobs.busy_here() && !self.dialog.is_open() && self.missed.0.is_empty();
+        if quiet && let Some(after) = self.after_work.take() {
+            self.leave(after);
         }
         // After the first-run questions, or whatever else is open.
         if self.offer_left && !self.dialog.is_open() {

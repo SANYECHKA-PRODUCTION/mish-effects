@@ -21,6 +21,7 @@ mod figure;
 mod filters;
 mod graph;
 mod group;
+mod load;
 mod paint;
 mod patterns;
 mod saved;
@@ -30,8 +31,11 @@ mod tests;
 mod tests_parts;
 mod texts;
 
+use crate::Stop;
 use draft::{Carry, Draft, Part, Reader};
 use imbl::Vector;
+pub use load::MAX_LETTERS;
+use load::Room;
 use mish_core::drawing::{Mask, Shape, ShapeKind};
 use mish_core::effect::Effect;
 use mish_core::layer::{BlendMode, TrackMatte, props};
@@ -444,11 +448,17 @@ pub enum Error {
     PostScript,
     #[error("reading the page takes too long")]
     TooLong,
+    #[error("more than {MAX_LETTERS} letters")]
+    TooManyLetters,
+    #[error("the style sheets in it are too long")]
+    TooMuchStyle,
+    #[error("stopped")]
+    Stopped,
 }
 
 /// Read an SVG file.
 pub fn read(data: &[u8], names: &Names<'_>) -> Result<Drawing, Error> {
-    read_with(data, names, &[])
+    read_with(data, names, &[], &Stop::default())
 }
 
 /// Read a drawing that names the PNG files in `given` as `mish:0`, `mish:1` and so on.
@@ -456,6 +466,7 @@ pub(crate) fn read_with(
     data: &[u8],
     names: &Names<'_>,
     given: &[Arc<Vec<u8>>],
+    stop: &Stop,
 ) -> Result<Drawing, Error> {
     if data.len() > MAX_BYTES {
         return Err(Error::TooLarge);
@@ -471,6 +482,7 @@ pub(crate) fn read_with(
     // Only pictures inside the file are taken. One it points to is not opened: a file from
     // somebody else must not make the program open others.
     let pictures = AtomicUsize::new(0);
+    let room = Room::default();
     let inside = usvg::ImageHrefResolver::default_data_resolver();
     let fonts = texts::Fonts::default();
     let resolvers = usvg::Resolvers {
@@ -478,7 +490,11 @@ pub(crate) fn read_with(
             resolve_data: Box::new(|kind, data, options, resolvers| {
                 // usvg would unpack it without a limit to what comes out.
                 let packed = data.starts_with(&[0x1f, 0x8b]);
-                let found = (!packed).then(|| inside(kind, data, options, resolvers));
+                // A drawing in the drawing has the room that this one leaves it.
+                let drawn = imagesize::blob_size(&data).is_err();
+                let fits = || !drawn || parse(&data).is_ok_and(|file| room.take(&file).is_ok());
+                let found = (!packed && !stop.is_asked() && fits())
+                    .then(|| inside(kind, data.clone(), options, resolvers));
                 let found = found.flatten().filter(|found| match found {
                     usvg::ImageKind::SVG(_) => true,
                     usvg::ImageKind::JPEG(d)
@@ -503,6 +519,7 @@ pub(crate) fn read_with(
         font: &fonts,
     };
     let doc = parse(data)?;
+    room.take(&doc)?;
     let tree = usvg::Tree::from_xmltree(&doc, &options, &resolvers).map_err(|e| match e {
         usvg::Error::InvalidSize => Error::NoSize,
         e => Error::NotSvg(e.to_string()),
@@ -519,13 +536,16 @@ pub(crate) fn read_with(
         return Err(Error::TooWide);
     }
     let canvas = Rect::new(0.0, 0.0, size[0], size[1]);
-    let mut r = Reader::new(names, canvas, &fonts);
+    let mut r = Reader::new(names, canvas, &fonts, stop);
     for _ in 0..pictures.load(Ordering::Relaxed) {
         r.note(What::Picture, "");
     }
     let mut parts = r.group(tree.root(), Carry::default(), 0, "");
     // The picture is by itself: nothing in it blends with the page it is on.
     r.isolate(&mut parts, None);
+    if stop.is_asked() {
+        return Err(Error::Stopped);
+    }
     if r.shapes > MAX_SHAPES {
         return Err(Error::TooManyShapes);
     }

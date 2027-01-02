@@ -23,7 +23,7 @@ impl MishApp {
         let (label, gesture) = ("cmd-project-settings".into(), Gesture::fresh());
         let done = s.apply_in(Command::Batch { label, commands }, Some(gesture));
         if done && !guesses.is_empty() {
-            self.jobs.ask_for_spaces(guesses, self.generation, gesture);
+            self.jobs.ask_for_spaces(guesses, gesture);
         }
     }
 
@@ -31,9 +31,6 @@ impl MishApp {
     /// management on, if nothing was done since.
     pub(super) fn spaces_told(&mut self, told: &Told) {
         let Some(s) = &mut self.session else { return };
-        if told.project != self.generation {
-            return;
-        }
         let commands = crate::project_settings::corrected(s.doc.project(), &told.spaces);
         if !commands.is_empty() {
             let label = "cmd-project-settings".into();

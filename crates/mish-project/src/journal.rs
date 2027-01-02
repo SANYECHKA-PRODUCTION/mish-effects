@@ -12,7 +12,9 @@
 //! writer saves the project too, so a save and the changes around it stay in order.
 
 use crate::store::History;
-use crate::{LoadError, base_dir, from_bytes, to_bytes, write_atomic};
+use crate::{
+    LoadError, base_dir, from_bytes, mode_to_keep, read, to_bytes, write_atomic, write_with_mode,
+};
 use mish_core::{Doc, Event, Project};
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions};
@@ -380,6 +382,7 @@ fn write_loop(ops: &Receiver<Op>, problems: &Sender<std::io::Error>, saves: &Sen
 /// Save a project over its file. The version that was there joins the earlier ones first,
 /// whoever wrote it, and the new one after. Trouble with those does not stop the save.
 fn replace(s: &Save) -> Result<Vec<u8>, crate::SaveError> {
+    let mode = mode_to_keep(&s.path)?;
     let bytes = to_bytes(&s.project, &base_dir(&s.path))?;
     let keep = |bytes: &[u8], at| {
         if let Some(h) = &s.history
@@ -394,7 +397,7 @@ fn replace(s: &Save) -> Result<Vec<u8>, crate::SaveError> {
         let written = std::fs::metadata(&s.path).and_then(|m| m.modified());
         keep(&old, written.unwrap_or_else(|_| SystemTime::now()));
     }
-    write_atomic(&s.path, &bytes)?;
+    write_with_mode(&s.path, &bytes, mode)?;
     keep(&bytes, SystemTime::now());
     Ok(bytes)
 }
@@ -446,9 +449,9 @@ pub fn recover(
         }
         Project::new()
     } else {
-        let bytes = match std::fs::read(project_file) {
+        let bytes = match read(project_file) {
             Ok(b) => b,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(LoadError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(e.into()),
         };
         if hash(&bytes) != header.base {

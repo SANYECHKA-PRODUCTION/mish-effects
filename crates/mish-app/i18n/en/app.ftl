@@ -68,6 +68,7 @@ status-no-sound = Playing without sound: { $why }
 status-no-media = Footage cannot be shown: the media helper is missing
 status-version = v{ $version }  alpha
 status-opening = Opening { $path }…
+status-opens-after-files = The other project opens as soon as the files for this one are read
 status-new-shape-layer = New shape layer: draw on it with the tools beside the picture, or add shapes in the timeline
 status-open-failed = Could not open { $path }: { $why }
 status-nothing-to-paste = These keyframes do not fit: select a layer with the same property, not locked
@@ -99,6 +100,12 @@ status-import-failed = { $n ->
         [one] One file
        *[other] { $n } files
     } could not be imported: { $why }
+status-import-too-late = { $n ->
+        [one] One file was
+       *[other] { $n } files were
+    } not imported: another project was opened first
+status-import-stopped = The import was stopped
+status-crashed = The work ended unexpectedly
 
 drop-hint = Drop to import, or to open a project
 
@@ -173,9 +180,11 @@ why-not-found = the file or folder was not found
 why-denied = access is denied
 why-disk-full = there is no space left on the disk
 why-read-only = the disk can only be read
+why-file-read-only = the file can only be read; “{ $where }” writes another one
 why-damaged = it is not a MISH project, or it is damaged ({ $detail })
 why-newer = it was saved by a newer version of MISH Effects
 why-too-large = the file is too large
+why-project-large = the project is larger than { $n } GB and could not be opened again; delete something from it
 why-no-device = there is no sound device
 why-device-rate = the sound device runs at { $rate } Hz, which is not supported
 why-helper-missing = the part of the program that reads media is missing; install the program again
@@ -195,6 +204,9 @@ why-drawing-pdf = this is not a PDF file, or it is damaged ({ $why })
 why-drawing-locked = the file is locked with a password
 why-drawing-postscript = the file has no PDF in it; save it again with PDF content
 why-drawing-slow = reading the page takes too long
+why-drawing-letters = the drawing has more than { $n } letters
+why-drawing-style = the style sheets in the file are too long
+why-drawing-no-room = with it the project would be larger than { $n } GB
 why-picture-too-large = { $w } × { $h } is more than the graphics card can draw
 why-too-deep = compositions are nested too deep
 why-too-many-layers = there are too many layers in the frame
