@@ -392,9 +392,13 @@ fn a_render_goes_on_when_the_encoder_breaks_down() {
     assert_eq!(left, "rest");
     assert_same(&whole, &dir, 1);
 
-    let always = format!("well\n{}", "5\n".repeat(20));
-    let (dir, said, left) = export("always", &always, &[]);
-    assert!(said.contains(&by("lib")), "{said}");
-    assert!(!left.is_empty(), "it is not tried for ever");
-    assert_same(&whole, &dir, 1);
+    // It is not tried for ever: neither if it always fails in the second piece, nor if it does not
+    // open now and then, which throws away the first one and begins anew.
+    for (name, again) in [("always", "5\n"), ("in-turn", "5\n5\nclosed\nwell\n")] {
+        let card = format!("well\n{}", again.repeat(20));
+        let (dir, said, left) = export(name, &card, &[]);
+        assert!(said.contains(&by("lib")), "{name}: {said}");
+        assert!(!left.is_empty(), "{name}: until the list was at its end");
+        assert_same(&whole, &dir, 1);
+    }
 }

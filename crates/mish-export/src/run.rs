@@ -226,8 +226,9 @@ pub fn export_all(
             Err(ExportError::Card(_)) if how.hardware => {}
             done => return done,
         }
-        // Two that began at the same frame have not finished a piece between them.
-        how.hardware = began != before;
+        // The card gets one more chance only if this one began farther on than any before, or a
+        // driver that fails here and there would have it begin for ever.
+        how.hardware = began > before;
         before = began;
     }
 }
