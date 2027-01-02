@@ -245,6 +245,31 @@ impl Dialog {
         !matches!(self, Dialog::None)
     }
 
+    /// It names things in the open project by their numbers, which are others in the next.
+    pub fn is_about_project(&self) -> bool {
+        match self {
+            Dialog::Comp(_)
+            | Dialog::Project(_)
+            | Dialog::Precompose(_)
+            | Dialog::Stretch(_)
+            | Dialog::Sequences(_)
+            | Dialog::Footage(_)
+            | Dialog::DeleteItems(_) => true,
+            Dialog::None
+            | Dialog::Palette(_)
+            | Dialog::Settings(_)
+            | Dialog::Shortcuts(_)
+            | Dialog::Welcome
+            | Dialog::Unsaved(_)
+            | Dialog::InUse(_)
+            | Dialog::Versions(_)
+            | Dialog::Update
+            | Dialog::Workspace(_)
+            | Dialog::Preset(_)
+            | Dialog::Missed(_) => false,
+        }
+    }
+
     /// While a shortcut is being recorded every key goes to the editor.
     pub fn captures_keys(&self) -> bool {
         matches!(self, Dialog::Shortcuts(s) if s.recording.is_some())

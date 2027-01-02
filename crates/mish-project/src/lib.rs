@@ -5,6 +5,7 @@
 //! Media paths are stored relative to the project file when they share a root with it.
 //! Saving is atomic: the new file is written next to the old one, flushed to disk and
 //! renamed over it, so a crash leaves either the old or the new project, never a mix.
+//! A file that may not be written to is not replaced, and any other keeps its mode.
 //! Between saves, every change is appended to a journal (see [`journal`]) and can be
 //! replayed after a crash. Earlier versions and projects never saved are kept in the
 //! program's own data folder (see [`store`]).
@@ -20,6 +21,7 @@ pub mod store;
 use mish_core::project::{Comp, CompSettings, Item, ItemKind};
 use mish_core::{CmdError, FrameRate, Id, Project, Time};
 use serde::{Deserialize, Serialize};
+use std::fs::Permissions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -63,6 +65,8 @@ pub enum SaveError {
     Io(#[from] std::io::Error),
     #[error("cannot encode project: {0}")]
     Encode(#[from] serde_json::Error),
+    #[error("the project file can only be read")]
+    ReadOnly,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -129,16 +133,46 @@ pub fn temp_path(path: &Path) -> PathBuf {
 
 /// Save atomically. Returns the bytes written (the journal records their hash).
 pub fn save(project: &Project, path: &Path) -> Result<Vec<u8>, SaveError> {
+    let mode = mode_to_keep(path)?;
     let bytes = to_bytes(project, &base_dir(path))?;
-    write_atomic(path, &bytes)?;
+    write_with_mode(path, &bytes, mode)?;
     Ok(bytes)
+}
+
+/// The mode of the project file at `path`, if there is one, for the file that takes its place.
+/// A rename asks only for a folder that can be written to, so whether the file itself can be
+/// is looked at here.
+fn mode_to_keep(path: &Path) -> Result<Option<Permissions>, SaveError> {
+    let mode = match std::fs::metadata(path) {
+        Ok(m) if m.is_file() => m.permissions(),
+        // There is none. What else may be wrong comes up when it is written.
+        _ => return Ok(None),
+    };
+    // Files of others, and those that are locked in Finder, have a mode that says nothing.
+    let refused = || {
+        let open = std::fs::OpenOptions::new().write(true).open(path);
+        open.is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
+    };
+    if mode.readonly() || (cfg!(unix) && refused()) {
+        return Err(SaveError::ReadOnly);
+    }
+    Ok(Some(mode))
 }
 
 /// Write `bytes` to `path` so that readers see either the old or the new content.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_with_mode(path, bytes, None)
+}
+
+/// [`write_atomic`] for a file that has this mode from the start, or that of any new file.
+fn write_with_mode(path: &Path, bytes: &[u8], mode: Option<Permissions>) -> std::io::Result<()> {
     let tmp = temp_path(path);
     let result = (|| {
         let mut f = std::fs::File::create(&tmp)?;
+        if let Some(mode) = mode {
+            // Some disks know no modes. That is no reason to lose the work.
+            let _ = f.set_permissions(mode);
+        }
         f.write_all(bytes)?;
         f.sync_all()?;
         drop(f);

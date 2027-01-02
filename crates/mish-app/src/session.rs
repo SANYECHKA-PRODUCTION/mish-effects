@@ -543,6 +543,45 @@ mod tests {
     }
 
     #[test]
+    fn a_project_that_can_only_be_read_is_not_saved_over() {
+        let dir = scratch("read-only");
+        let access = store(&dir);
+        let file = dir.join("master.mish");
+        let mut s = Session::untitled_in(access.store.clone());
+        add(&mut s, "approved");
+        assert!(s.save_as_now(&file));
+        let written = std::fs::read(&file).expect("there");
+        let before = std::fs::metadata(&file).expect("there").permissions();
+        let mut closed = before.clone();
+        closed.set_readonly(true);
+        std::fs::set_permissions(&file, closed.clone()).expect("read-only");
+
+        add(&mut s, "a change");
+        s.save().expect("started");
+        assert!(!s.settle());
+        // It says what can be done, and the work is where it was.
+        let place = tr(crate::actions::Action::SaveAs.label_key());
+        let why = trf("why-file-read-only", &[("where", place.into())]);
+        assert_eq!(s.status, trf("status-save-failed", &[("why", why.into())]));
+        assert!(s.is_dirty());
+        assert_eq!(std::fs::read(&file).expect("there"), written);
+        let now = std::fs::metadata(&file).expect("there").permissions();
+        assert_eq!(now, closed);
+        drop(s);
+        let mut s = Session::open(&file, &access).expect("opens");
+        assert_eq!(names(&s), ["approved", "a change"]);
+
+        let other = dir.join("mine.mish");
+        assert!(s.save_as_now(&other));
+        assert_eq!(s.path.as_deref(), Some(&*other));
+        assert_eq!(mish_project::load(&other).expect("loads").items.len(), 2);
+        assert_eq!(std::fs::read(&file).expect("there"), written);
+        // Windows deletes no file that is read-only.
+        let _ = std::fs::set_permissions(&file, before);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn abandoned_changes_do_not_come_back() {
         let dir = scratch("abandoned");
         let file = dir.join("a.mish");

@@ -67,6 +67,7 @@ status-no-sound = Reproduzindo sem som: { $why }
 status-no-media = Não é possível mostrar a gravação: falta o assistente de mídia
 status-version = v{ $version }  alpha
 status-opening = Abrindo { $path }…
+status-opens-after-files = O outro projeto será aberto assim que os arquivos deste forem lidos
 status-new-shape-layer = Nova camada de forma: desenhe nela com as ferramentas ao lado da imagem ou adicione formas na linha do tempo
 status-open-failed = Não foi possível abrir { $path }: { $why }
 status-nothing-to-paste = Estes quadros-chave não servem: selecione uma camada não bloqueada com a mesma propriedade
@@ -98,6 +99,11 @@ status-import-failed = { $n ->
         [one] Não foi possível importar um arquivo
        *[other] Não foi possível importar { $n } arquivos
     }: { $why }
+status-import-too-late = { $n ->
+        [one] Um arquivo não foi importado
+       *[other] { $n } arquivos não foram importados
+    }: outro projeto foi aberto antes
+status-crashed = O trabalho terminou inesperadamente
 
 drop-hint = Solte para importar ou para abrir um projeto
 
@@ -166,6 +172,7 @@ why-not-found = arquivo ou pasta não encontrado
 why-denied = acesso negado
 why-disk-full = não há mais espaço no disco
 why-read-only = o disco é somente leitura
+why-file-read-only = o arquivo é somente leitura; “{ $where }” grava em outro
 why-damaged = não é um projeto MISH ou está danificado ({ $detail })
 why-newer = foi salvo em uma versão mais recente do MISH Effects
 why-too-large = o arquivo é grande demais

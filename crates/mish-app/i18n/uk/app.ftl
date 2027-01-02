@@ -64,6 +64,7 @@ status-no-sound = Відтворення без звуку: { $why }
 status-no-media = Футаж не можна показати: бракує медіапомічника
 status-version = v{ $version }  alpha
 status-opening = Відкриття { $path }…
+status-opens-after-files = Інший проєкт відкриється, щойно буде прочитано файли для цього
 status-new-shape-layer = Новий шар фігури: малюйте на ньому інструментами поряд із зображенням або додавайте фігури в таймлайні
 status-open-failed = Не вдалося відкрити { $path }: { $why }
 status-nothing-to-paste = Ці ключові кадри не підходять: виберіть незаблокований шар із такою самою властивістю
@@ -83,6 +84,8 @@ status-imported-film = У полях знайдено кіноплівку, pull
 status-imported-layers = У файлі кілька шарів: який показувати, вибирається у вікні «{ $where }»
 status-imported-multiplied = Схоже, кольори помножені на прозорість; змінити це можна у вікні «{ $where }»
 status-import-failed = Не вдалося імпортувати файлів: { $n }. { $why }
+status-import-too-late = Не імпортовано файлів: { $n }. Раніше відкрився інший проєкт
+status-crashed = Роботу несподівано перервано
 
 drop-hint = Відпустіть, щоб імпортувати або відкрити проєкт
 
@@ -147,6 +150,7 @@ why-not-found = файл або папку не знайдено
 why-denied = немає доступу
 why-disk-full = на диску немає місця
 why-read-only = диск доступний лише для читання
+why-file-read-only = файл доступний лише для читання; «{ $where }» запише проєкт в інший файл
 why-damaged = це не проєкт MISH, або файл пошкоджено ({ $detail })
 why-newer = його збережено в новішій версії MISH Effects
 why-too-large = файл завеликий

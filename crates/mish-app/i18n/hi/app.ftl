@@ -64,6 +64,7 @@ status-no-sound = बिना आवाज़ चल रहा है: { $why }
 status-no-media = फ़ुटेज नहीं दिखाया जा सकता: मीडिया सहायक नहीं मिला
 status-version = v{ $version }  alpha
 status-opening = { $path } खुल रहा है…
+status-opens-after-files = इस प्रोजेक्ट की फ़ाइलें पढ़ते ही दूसरा प्रोजेक्ट खुलेगा
 status-new-shape-layer = नई आकृति लेयर: चित्र के पास के टूल से इस पर बनाएँ, या टाइमलाइन में आकृतियाँ जोड़ें
 status-open-failed = { $path } नहीं खुल सका: { $why }
 status-nothing-to-paste = ये कीफ़्रेम यहाँ नहीं बैठते: वही गुण वाली, बिना लॉक की लेयर चुनें
@@ -83,6 +84,8 @@ status-imported-film = फ़ील्ड में फ़िल्म मिल
 status-imported-layers = फ़ाइल में कई लेयर हैं; कौन सी दिखे, यह “{ $where }” में चुना जाता है
 status-imported-multiplied = लगता है रंग पारदर्शिता से पूर्वगुणित हैं; इसे “{ $where }” में बदला जा सकता है
 status-import-failed = { $n } फ़ाइलें आयात नहीं हो सकीं: { $why }
+status-import-too-late = { $n } फ़ाइलें आयात नहीं हुईं: उससे पहले दूसरा प्रोजेक्ट खुल गया
+status-crashed = काम अचानक रुक गया
 
 drop-hint = आयात करने या प्रोजेक्ट खोलने के लिए यहाँ छोड़ें
 
@@ -142,6 +145,7 @@ why-not-found = फ़ाइल या फ़ोल्डर नहीं मि
 why-denied = पहुँच की अनुमति नहीं है
 why-disk-full = डिस्क पर जगह नहीं बची
 why-read-only = डिस्क केवल पढ़ी जा सकती है
+why-file-read-only = फ़ाइल केवल पढ़ी जा सकती है; “{ $where }” से दूसरी फ़ाइल में सहेजा जा सकता है
 why-damaged = यह MISH प्रोजेक्ट नहीं है या फ़ाइल खराब है ({ $detail })
 why-newer = इसे MISH Effects के नए संस्करण में सहेजा गया था
 why-too-large = फ़ाइल बहुत बड़ी है

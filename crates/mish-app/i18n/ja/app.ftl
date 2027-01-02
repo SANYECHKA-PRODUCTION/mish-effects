@@ -64,6 +64,7 @@ status-no-sound = 音声なしで再生中：{ $why }
 status-no-media = フッテージを表示できません：メディアヘルパーがありません
 status-version = v{ $version }  alpha
 status-opening = { $path } を開いています…
+status-opens-after-files = このプロジェクトのファイルを読み取り次第、別のプロジェクトを開きます
 status-new-shape-layer = 新規シェイプレイヤー：画像の横のツールで描くか、タイムラインでシェイプを追加してください
 status-open-failed = { $path } を開けませんでした：{ $why }
 status-nothing-to-paste = これらのキーフレームは合いません：同じプロパティを持つ、ロックされていないレイヤーを選択してください
@@ -83,6 +84,8 @@ status-imported-film = フィールドからフィルムを検出し、プルダ
 status-imported-layers = ファイルに複数のレイヤーがあります。表示するものは「{ $where }」で選べます
 status-imported-multiplied = 色は透明度と乗算済みのようです。「{ $where }」で変更できます
 status-import-failed = { $n } 個のファイルを読み込めませんでした：{ $why }
+status-import-too-late = { $n } 個のファイルは読み込まれませんでした：先に別のプロジェクトが開かれました
+status-crashed = 処理が予期せず終了しました
 
 drop-hint = ドロップして読み込むか、プロジェクトを開きます
 
@@ -142,6 +145,7 @@ why-not-found = ファイルまたはフォルダーが見つかりません
 why-denied = アクセスが許可されていません
 why-disk-full = ディスクの空き容量がありません
 why-read-only = ディスクは読み取り専用です
+why-file-read-only = ファイルは読み取り専用です。「{ $where }」で別のファイルに保存できます
 why-damaged = MISH プロジェクトではないか、ファイルが壊れています ({ $detail })
 why-newer = より新しいバージョンの MISH Effects で保存されています
 why-too-large = ファイルが大きすぎます

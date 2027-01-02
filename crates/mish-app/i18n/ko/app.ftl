@@ -64,6 +64,7 @@ status-no-sound = 소리 없이 재생 중: { $why }
 status-no-media = 푸티지를 표시할 수 없음: 미디어 도우미가 없습니다
 status-version = v{ $version }  alpha
 status-opening = { $path } 여는 중…
+status-opens-after-files = 이 프로젝트의 파일을 다 읽으면 다른 프로젝트를 엽니다
 status-new-shape-layer = 새 모양 레이어: 그림 옆의 도구로 그리거나 타임라인에서 모양을 추가하세요
 status-open-failed = { $path }을(를) 열 수 없음: { $why }
 status-nothing-to-paste = 이 키프레임은 맞지 않습니다: 같은 속성이 있고 잠기지 않은 레이어를 선택하세요
@@ -83,6 +84,8 @@ status-imported-film = 필드에서 필름을 찾아 풀다운을 제거했습�
 status-imported-layers = 파일에 레이어가 여러 개입니다. 표시할 레이어는 ‘{ $where }’에서 고릅니다
 status-imported-multiplied = 색상에 투명도가 미리 곱해진 것 같습니다. ‘{ $where }’에서 바꿀 수 있습니다
 status-import-failed = 파일 { $n }개를 가져올 수 없음: { $why }
+status-import-too-late = 파일 { $n }개를 가져오지 않음: 그 전에 다른 프로젝트가 열렸습니다
+status-crashed = 작업이 예기치 않게 중단되었습니다
 
 drop-hint = 놓으면 가져오거나 프로젝트를 엽니다
 
@@ -142,6 +145,7 @@ why-not-found = 파일이나 폴더를 찾을 수 없습니다
 why-denied = 접근 권한이 없습니다
 why-disk-full = 디스크에 남은 공간이 없습니다
 why-read-only = 디스크가 읽기 전용입니다
+why-file-read-only = 파일이 읽기 전용입니다. ‘{ $where }’으로 다른 파일에 저장할 수 있습니다
 why-damaged = MISH 프로젝트가 아니거나 파일이 손상되었습니다 ({ $detail })
 why-newer = 더 새로운 버전의 MISH Effects에서 저장되었습니다
 why-too-large = 파일이 너무 큽니다

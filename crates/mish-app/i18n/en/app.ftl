@@ -68,6 +68,7 @@ status-no-sound = Playing without sound: { $why }
 status-no-media = Footage cannot be shown: the media helper is missing
 status-version = v{ $version }  alpha
 status-opening = Opening { $path }…
+status-opens-after-files = The other project opens as soon as the files for this one are read
 status-new-shape-layer = New shape layer: draw on it with the tools beside the picture, or add shapes in the timeline
 status-open-failed = Could not open { $path }: { $why }
 status-nothing-to-paste = These keyframes do not fit: select a layer with the same property, not locked
@@ -99,6 +100,11 @@ status-import-failed = { $n ->
         [one] One file
        *[other] { $n } files
     } could not be imported: { $why }
+status-import-too-late = { $n ->
+        [one] One file was
+       *[other] { $n } files were
+    } not imported: another project was opened first
+status-crashed = The work ended unexpectedly
 
 drop-hint = Drop to import, or to open a project
 
@@ -173,6 +179,7 @@ why-not-found = the file or folder was not found
 why-denied = access is denied
 why-disk-full = there is no space left on the disk
 why-read-only = the disk can only be read
+why-file-read-only = the file can only be read; “{ $where }” writes another one
 why-damaged = it is not a MISH project, or it is damaged ({ $detail })
 why-newer = it was saved by a newer version of MISH Effects
 why-too-large = the file is too large

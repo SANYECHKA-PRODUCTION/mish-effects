@@ -64,6 +64,7 @@ status-no-sound = Дыбыссыз ойнатылуда: { $why }
 status-no-media = Футажды көрсету мүмкін емес: медиа көмекшісі жоқ
 status-version = v{ $version }  alpha
 status-opening = { $path } ашылуда…
+status-opens-after-files = Осы жобаның файлдары оқылған соң басқа жоба ашылады
 status-new-shape-layer = Жаңа фигура қабаты: оған сурет жанындағы құралдармен салыңыз немесе таймлайнда фигуралар қосыңыз
 status-open-failed = { $path } ашылмады: { $why }
 status-nothing-to-paste = Бұл негізгі кадрлар сәйкес келмейді: дәл сондай сипаты бар, құлыпталмаған қабатты таңдаңыз
@@ -83,6 +84,8 @@ status-imported-film = Өрістерден кинопленка табылып,
 status-imported-layers = Файлда бірнеше қабат бар: қайсысы көрсетілетіні «{ $where }» терезесінде таңдалады
 status-imported-multiplied = Түстер мөлдірлікке көбейтілген сияқты; мұны «{ $where }» терезесінде өзгертуге болады
 status-import-failed = { $n } файлды импорттау мүмкін болмады: { $why }
+status-import-too-late = { $n } файл импортталмады: одан бұрын басқа жоба ашылды
+status-crashed = Жұмыс күтпеген жерден үзілді
 
 drop-hint = Импорттау немесе жобаны ашу үшін осында тастаңыз
 
@@ -142,6 +145,7 @@ why-not-found = файл немесе қалта табылмады
 why-denied = рұқсат жоқ
 why-disk-full = дискіде орын жоқ
 why-read-only = диск тек оқуға арналған
+why-file-read-only = файл тек оқуға арналған; «{ $where }» жобаны басқа файлға жазады
 why-damaged = бұл MISH жобасы емес немесе файл бүлінген ({ $detail })
 why-newer = ол MISH Effects бағдарламасының жаңарақ нұсқасында сақталған
 why-too-large = файл тым үлкен

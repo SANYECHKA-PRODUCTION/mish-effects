@@ -64,6 +64,7 @@ status-no-sound = تشغيل بلا صوت: { $why }
 status-no-media = تعذّر عرض اللقطات: مساعد الوسائط مفقود
 status-version = v{ $version }  alpha
 status-opening = جارٍ فتح { $path }…
+status-opens-after-files = سيُفتح المشروع الآخر فور قراءة ملفات هذا المشروع
 status-new-shape-layer = طبقة شكل جديدة: ارسم عليها بالأدوات المجاورة للصورة، أو أضف أشكالًا في الخط الزمني
 status-open-failed = تعذّر فتح { $path }: { $why }
 status-nothing-to-paste = هذه الإطارات الرئيسية غير مناسبة: حدد طبقة غير مقفلة لها الخاصية نفسها
@@ -83,6 +84,8 @@ status-imported-film = عُثر على فيلم في الحقول وأزيل pul
 status-imported-layers = في الملف عدة طبقات، وتُحدَّد الطبقة الظاهرة في «{ $where }»
 status-imported-multiplied = يبدو أن الألوان مضروبة مسبقًا في الشفافية؛ يمكن تغيير ذلك في «{ $where }»
 status-import-failed = الملفات التي تعذّر استيرادها: { $n }. { $why }
+status-import-too-late = الملفات التي لم تُستورد: { $n }. فُتح مشروع آخر قبل ذلك
+status-crashed = توقف العمل بشكل غير متوقع
 
 drop-hint = أفلت للاستيراد أو لفتح مشروع
 
@@ -148,6 +151,7 @@ why-not-found = لم يُعثر على الملف أو المجلد
 why-denied = الوصول مرفوض
 why-disk-full = لا توجد مساحة على القرص
 why-read-only = القرص للقراءة فقط
+why-file-read-only = الملف للقراءة فقط؛ يمكن الحفظ في ملف آخر عبر «{ $where }»
 why-damaged = هذا ليس مشروع MISH أو أن الملف تالف ({ $detail })
 why-newer = حُفظ بإصدار أحدث من MISH Effects
 why-too-large = الملف كبير جدًا
